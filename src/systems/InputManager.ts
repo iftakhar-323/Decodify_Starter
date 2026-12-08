@@ -23,9 +23,8 @@ class InputManager {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.target instanceof HTMLInputElement) return;
     if (!ACTIONS.some((action) => keyBindings.codes(action).includes(event.code))) return;
-    // Only block Space scrolling. Do not preventDefault on movement keys —
-    // Phaser ignores defaultPrevented keyboard events, which breaks Level Select.
-    if (event.code === 'Space') event.preventDefault();
+    // Never call preventDefault here: Phaser ignores such events, so Space would
+    // stop working in menus. The page cannot scroll, so there is nothing to block.
     if (event.repeat) return;
     this.held.add(event.code);
     if (keyBindings.codes('jump').includes(event.code)) this.jumpQueued = true;

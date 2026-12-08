@@ -208,3 +208,15 @@ test('a gamepad can start, jump, hack and pause', async ({ page }) => {
   await tap(9);
   await waitScene(page, 'Pause');
 });
+
+for (const key of ['Enter', 'Space', 'z', 'w', 'ArrowUp']) {
+  test(`${key} starts from the title screen and from level select`, async ({ page }) => {
+    await boot(page);
+    await page.waitForTimeout(600);
+    await page.keyboard.press(key);
+    await waitScene(page, 'LevelSelect');
+    await page.waitForTimeout(300);
+    await page.keyboard.press(key);
+    await waitScene(page, 'Game');
+  });
+}

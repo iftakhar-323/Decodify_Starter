@@ -296,7 +296,19 @@ test('R during the final death does not revive', async ({ page }) => {
       ).__DECODIFY__.scene.getScene('Game');
       scene.killPlayer('pit');
     });
-    if (i < 2) await page.waitForTimeout(950);
+    if (i === 2) break;
+    // A kill during the respawn is ignored, so wait for the new hero.
+    await page.waitForFunction(
+      (lives) => {
+        const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+        const scene = game.scene.getScene('Game');
+        const hearts = game.scene.getScene('Hud').livesText?.text ?? '';
+        return !scene.dying && !scene.player.dead && hearts.split('♥').length - 1 === lives;
+      },
+      2 - i,
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(100);
   }
 
   await page.keyboard.press('r');
@@ -306,7 +318,7 @@ test('R during the final death does not revive', async ({ page }) => {
         window as { __DECODIFY__?: { scene: { isActive: (k: string) => boolean } } }
       ).__DECODIFY__?.scene.isActive('Result'),
     null,
-    { timeout: 5000 },
+    { timeout: 10_000 },
   );
 
   expect(errors, errors.join('\n')).toEqual([]);

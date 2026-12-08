@@ -113,7 +113,7 @@ export class TitleScene extends Phaser.Scene {
         { label: 'Play', onSelect: () => this.play() },
         { label: 'Settings', onSelect: () => this.openSettings() },
       ],
-      { x, y: 376, width: 260 },
+      { x, y: 376, width: 260, upConfirms: true },
     );
 
     const ai = isAiConfigured() ? 'ROOT: AI online' : 'ROOT: offline brain, everything works';

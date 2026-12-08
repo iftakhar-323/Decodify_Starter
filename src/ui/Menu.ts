@@ -21,6 +21,8 @@ interface MenuOptions {
   gap?: number;
   /** Where to show `help`. Omit to hide it. */
   helpY?: number;
+  /** Up on the first row confirms it, as the starter's title screen did. */
+  upConfirms?: boolean;
 }
 
 /** Ignore Space this long, so a jump held from play cannot press a button. */
@@ -35,6 +37,7 @@ export class Menu {
     box: Phaser.GameObjects.Rectangle;
     value?: Phaser.GameObjects.Text;
   }> = [];
+  private readonly upConfirms: boolean;
   private help?: Phaser.GameObjects.Text;
 
   constructor(
@@ -43,6 +46,7 @@ export class Menu {
     options: MenuOptions,
   ) {
     const { x, y, width = 320, gap = 50 } = options;
+    this.upConfirms = options.upConfirms ?? false;
     items.forEach((item, i) => {
       const rowY = y + i * gap;
       const box = scene.add
@@ -92,7 +96,8 @@ export class Menu {
       switch (event.code) {
         case 'ArrowUp':
         case 'KeyW':
-          return this.select(this.index - 1);
+          if (!this.upConfirms || this.index > 0) return this.select(this.index - 1);
+          break;
         case 'ArrowDown':
         case 'KeyS':
           return this.select(this.index + 1);
