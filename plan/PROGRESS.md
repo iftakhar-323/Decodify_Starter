@@ -10,18 +10,20 @@ Task 11 must start 45 minutes before the deadline, even if earlier boxes are emp
 - [x] **Task 4** [Hack world objects](tasks/04-hack-world-objects.md)
 - [x] **Task 5** [Terminal, HUD and touch](tasks/05-terminal-hud-and-touch.md)
 - [x] **Task 6** [Original enemies](tasks/06-original-enemies.md)
-- [ ] **Task 7** [Levels and themes](tasks/07-levels-and-themes.md)
-- [ ] **F1** [Charm and secrets](tasks/F1-charm-and-secrets.md)
+- [x] **Task 7** [Levels and themes](tasks/07-levels-and-themes.md)
+- [x] **F1** [Charm and secrets](tasks/F1-charm-and-secrets.md)
 - [x] **Task 8** [AI interpreter and adaptive hints](tasks/08-ai-interpreter-and-adaptive-hints.md)
 - [x] **Task 9** [Audio and settings](tasks/09-audio-and-settings.md)
-- [ ] **Task 10** [Polish and identity](tasks/10-polish-and-identity.md)
+- [x] **Task 10** [Polish and identity](tasks/10-polish-and-identity.md)
 - [ ] **F2** [Live patches and combos](tasks/F2-live-patches-and-combos.md) *(optional, only with spare time)*
 - [ ] **F3** [ROOT's debrief](tasks/F3-root-s-debrief.md) *(optional, only with spare time)*
 - [ ] **F4** [Glow and atmosphere](tasks/F4-glow-and-atmosphere.md) *(optional, only with spare time)*
-- [ ] **Task 11** [Submission](tasks/11-submission.md)
+- [x] **Task 11** [Submission](tasks/11-submission.md) — README + video script; deploy/record left to human
 
 ## Notes
 
 Record anything the next task needs to know: plan conflicts, changed names, known bugs.
 
 - Task 1: InputManager no longer preventDefault on movement keys (Phaser ignores defaultPrevented events). Space still preventDefault. Spring maxVelocity Y raised to allow springVelocity. Drop-through uses processCallback + brief downward nudge.
+- Task 7/F1: World 2 levels + themes + fragments/secrets landed across Task 6–10 commits. Gate uses Rectangle (Container broke Arcade getTopLeft). Level select card count e2e expects 5.
+- Needs human playtest: finish all five levels from 1-1; AI free-text with/without gateway; audio/mute; fragment hunt.

@@ -1,0 +1,41 @@
+# Decodify video script (2–5 min)
+
+You record; this is the shot list and VO.
+
+## 0:00–0:20 — Start in the game
+
+- Boot into 1-1 (or jump to a gate with U → 2-1 if tighter).
+- Press **E**, type a full sentence like `make the floor real` or `open that firewall`, show the world change (bridge/open).
+- VO: “Decodify — hack the game from the inside.”
+
+No logo bumper first.
+
+## 0:20–2:00 — The fantasy
+
+- **2-1:** walk to a phantom, BRIDGE, cross, OPEN a gate.
+- **2-2:** show a Leak swelling; FREEZE or stomp early; DISARM/FLOAT a spike field.
+- **2-3:** Tracer chase after the trigger; finish with the ending / SYSTEM RESTORED line.
+- Mention checkpoints and RAM regen briefly if time.
+
+## 2:00–3:20 — How it’s built
+
+- Screen: `src/hack/HackSystem.ts` (RAM + timers, Phaser-free).
+- Screen: one level JSON (`2-1` or `1-1` gate + ROOT).
+- Screen: Vitest + Playwright (`npm run check` / a failing-then-passing regression).
+- Story: Level Select **U** bug — cards never cleared, Right+Enter started the wrong level; we clear `cards` on create.
+
+## 3:20–4:20 — AI, then offline
+
+- With gateway: type free text (`those purple things scare me`) → FREEZE + ROOT line.
+- Stop gateway / no `.env.local`: same text fails gracefully; press **1** or type `freeze` — still works.
+- VO: “The model only picks an op. The game owns the rules.”
+
+## 4:20–4:45 — What makes it different
+
+- Typing rewrites physics in the live level.
+- Fully playable with AI offline; zero console errors expected.
+- Original Leak + Tracer, not workshop copy-paste.
+
+## End card (optional, 5s)
+
+Repo link + “Play: Enter, Enter, E, open.”
