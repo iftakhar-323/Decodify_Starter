@@ -4,6 +4,8 @@
 
 ![Giant BIT after typing make me giant](docs/media/giant-bit.png)
 
+![The Tracer chase in Root Access](docs/media/root-access.png)
+
 ## Judge quick start
 
 ```bash
