@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => {
+              const key = env.AI_API_KEY;
+              if (key) proxyReq.setHeader('Authorization', `Bearer ${key}`);
+            });
+          },
         },
       },
     },

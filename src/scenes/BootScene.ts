@@ -6,6 +6,7 @@ import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
+import { isAiConfigured } from '@/ai/client';
 import { save } from '@/systems/SaveManager';
 
 /**
@@ -98,8 +99,12 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
 
+    const aiLine = isAiConfigured()
+      ? 'AI: online mode'
+      : 'AI: offline mode (all hacks work)';
+
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 214, aiLine, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',

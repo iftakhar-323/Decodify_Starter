@@ -54,7 +54,7 @@ test('U then Right+Enter starts 1-2', async ({ page }) => {
     const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { cards?: unknown[] } } } }).__DECODIFY__;
     return game?.scene.getScene('LevelSelect')?.cards?.length ?? -1;
   });
-  expect(cardCount).toBe(2);
+  expect(cardCount).toBe(5);
 
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(100);

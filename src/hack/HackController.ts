@@ -1,22 +1,26 @@
+import { interpretWithAi, type HackContext } from '@/ai/interpret';
+import { isAiConfigured } from '@/ai/client';
 import { bus } from '@/core/EventBus';
+import { GAME } from '@/config/game';
 import { parseCommand } from '@/hack/commands';
 import { HackSystem, RAM_MAX } from '@/hack/HackSystem';
-import type { HackOp, HackResult, TimedHackOp } from '@/hack/types';
+import { secretReply } from '@/hack/secrets';
+import { HACK_OPS, type HackOp, type HackResult, type TimedHackOp } from '@/hack/types';
 import type { Gate } from '@/entities/Gate';
 import type { Phantom } from '@/entities/Phantom';
 import type { RamChip } from '@/entities/RamChip';
 import type { Enemy } from '@/entities/Enemy';
 import type { Spikes } from '@/entities/Spikes';
 import type { Tracer } from '@/entities/enemies/Tracer';
-import { GAME } from '@/config/game';
 import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
-
 const OPEN_RANGE_TILES = 10;
+const NEARBY_TILES = 12;
 
 export class HackController {
   readonly system = new HackSystem();
   private unsubscribers: Array<() => void> = [];
+  private requestGen = 0;
 
   constructor(private scene: GameScene) {
     this.unsubscribers.push(
@@ -51,14 +55,38 @@ export class HackController {
   }
 
   submit(text: string): void {
-    const op = parseCommand(text);
-    if (!op) {
-      bus.emit('hack:failed', { reason: 'unknown' });
-      bus.emit('sfx', { name: 'error' });
-      bus.emit('toast', { text: 'Unknown command. Try 1-5 or words like open, freeze…' });
+    const secret = secretReply(text);
+    if (secret) {
+      bus.emit('toast', { text: secret });
       return;
     }
-    this.run(op);
+    const op = parseCommand(text);
+    if (op) {
+      this.run(op);
+      return;
+    }
+
+    if (!isAiConfigured()) {
+      bus.emit('hack:failed', { reason: 'unknown' });
+      bus.emit('sfx', { name: 'error' });
+      return;
+    }
+
+    const req = ++this.requestGen;
+    bus.emit('toast', { text: 'ROOT is compiling...' });
+    const ctx = this.buildContext();
+    void interpretWithAi(text, ctx).then((reply) => {
+      if (req !== this.requestGen) return;
+      if (!reply) {
+        bus.emit('hack:failed', { reason: 'unknown' });
+        bus.emit('sfx', { name: 'error' });
+        return;
+      }
+      const result = this.run(reply.op);
+      if (result.ok) {
+        bus.emit('toast', { text: `ROOT: ${reply.line}` });
+      }
+    });
   }
 
   update(deltaMs: number): void {
@@ -72,8 +100,28 @@ export class HackController {
   }
 
   destroy(): void {
+    this.requestGen += 1;
     this.unsubscribers.forEach((off) => off());
     this.unsubscribers = [];
+  }
+
+  private buildContext(): HackContext {
+    const player = this.scene.player;
+    const tileX = player ? Math.floor(player.x / GAME.TILE_SIZE) : 0;
+    const nearby = new Set<string>();
+    for (const obj of this.scene.levelDef.objects ?? []) {
+      if (Math.abs(obj.x - tileX) > NEARBY_TILES) continue;
+      nearby.add(obj.type);
+    }
+
+    const active = HACK_OPS.filter((op) => op !== 'open' && this.system.isActive(op as TimedHackOp));
+
+    return {
+      levelName: this.scene.levelDef.name,
+      nearby: [...nearby],
+      active,
+      ram: this.system.ram,
+    };
   }
 
   private apply(op: HackOp): void {
@@ -170,5 +218,11 @@ export class HackController {
 
   private emitRam(): void {
     bus.emit('ram:changed', { ram: this.system.ram, max: RAM_MAX });
+  }
+
+  hasActiveHack(): boolean {
+    return (['freeze', 'bridge', 'float', 'disarm'] as TimedHackOp[]).some((op) =>
+      this.system.isActive(op),
+    );
   }
 }

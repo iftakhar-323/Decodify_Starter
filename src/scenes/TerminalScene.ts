@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
+import { isAiConfigured } from '@/ai/client';
 import { HACK_INFO, parseCommand } from '@/hack/commands';
 import { HACK_OPS, type HackOp } from '@/hack/types';
 import { input } from '@/systems/InputManager';
@@ -198,7 +199,7 @@ export class TerminalScene extends Phaser.Scene {
     if (op) {
       this.helpText.setText(HACK_INFO[op].help);
     } else if (text.trim().length > 0) {
-      this.helpText.setText('Try one of these');
+      this.helpText.setText(isAiConfigured() ? 'ENTER: ask ROOT' : 'Try one of these');
     } else {
       this.helpText.setText('Type what you want, or press 1-5');
     }

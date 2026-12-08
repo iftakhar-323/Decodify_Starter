@@ -21,6 +21,8 @@ import { TuningPanel } from '@/ui/TuningPanel';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { RamChip } from '@/entities/RamChip';
 import type { Tracer } from '@/entities/enemies/Tracer';
+import { aiHint } from '@/ai/interpret';
+import { pickHint } from '@/hack/hints';
 import { HackController } from '@/hack/HackController';
 import type { DeathCause, LevelDef, RunResult } from '@/types';
 
@@ -51,6 +53,8 @@ interface GameSceneData {
  * `src/systems` so this file stays about *rules*, not plumbing.
  */
 export class GameScene extends Phaser.Scene {
+  private static adaptiveHintsShown = new Set<string>();
+
   groups!: WorldGroups;
   level!: LevelManager;
   player!: Player;
@@ -136,6 +140,10 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+
+    if (data.respawn) {
+      this.scheduleAdaptiveHint();
+    }
 
     this.events.once('shutdown', () => {
       this.hack?.destroy();
@@ -452,6 +460,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  private scheduleAdaptiveHint(): void {
+    const levelId = this.levelDef.id;
+    if (GameScene.adaptiveHintsShown.has(levelId)) return;
+
+    const authored = pickHint(gameState.deathLog, this.levelDef.objects ?? []);
+    if (!authored) return;
+
+    GameScene.adaptiveHintsShown.add(levelId);
+    this.time.delayedCall(900, () => {
+      void aiHint(authored, this.levelDef.name).then((line) => {
+        bus.emit('toast', { text: `ROOT: ${line ?? authored}` });
+      });
+    });
+  }
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
