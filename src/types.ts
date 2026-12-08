@@ -5,6 +5,8 @@
  * why the level validator and the unit tests can use it in plain Node.
  */
 
+import type { HackFailure, HackOp, TimedHackOp } from '@/hack/types';
+
 /** The kinds of tile the level loader understands. */
 export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
 
@@ -106,6 +108,12 @@ export interface GameEvents {
   'tuning:changed': { key: string; value: number };
   checkpoint: { x: number; y: number };
   sfx: { name: SfxName };
+  'hack:submit': { text: string };
+  'hack:op': { op: HackOp };
+  'hack:run': { op: HackOp };
+  'hack:failed': { reason: HackFailure | 'unknown' };
+  'hack:ended': { op: TimedHackOp };
+  'ram:changed': { ram: number; max: number };
 }
 
 /** Result handed to the ResultScene. */
