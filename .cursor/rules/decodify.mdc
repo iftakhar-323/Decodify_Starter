@@ -1,0 +1,45 @@
+---
+description: Decodify hackathon rules and workflow
+alwaysApply: true
+---
+
+# Decodify
+
+Phaser 3.90 + strict TypeScript platformer for a 5-hour hackathon. `plan/DESIGN.md` is the source of truth.
+
+## Workflow
+
+When the user says "next":
+
+1. Open `plan/PROGRESS.md` and take the first unticked task, skipping optional ones unless the user asks for them.
+2. Read `plan/DESIGN.md` and that one task file.
+3. Write the task's tests first, then the code.
+4. Run `npm run check` and `npm run test:e2e`. Fix failures at their cause.
+5. Tick the task in `plan/PROGRESS.md`, add useful notes, and commit. Do not push.
+6. Report what changed, the real test results, and what to try by hand. Then stop.
+
+### Auto mode
+
+When the user says "auto", repeat steps 1-5 for every required task in order without stopping or asking to continue.
+
+- Commit after each task. Never start a task while the checks for the last one fail.
+- Where a task needs a human playtest, test what you can with Playwright, write the rest under "Notes" in `plan/PROGRESS.md` as "Needs human playtest", and continue.
+- If the plan conflicts with the code, choose the smallest change that keeps the design, record it in Notes, and continue.
+- If the same failure survives 3 different fixes, revert only your own uncommitted work for that part, record it in Notes, and continue with the next task that does not depend on it.
+- Stop only when the required tasks are finished, or when you need a secret, an account or a destructive action.
+
+If the user reports a bug, reproduce it with a test, make the smallest fix, and run the same checks.
+If the user says "freeze", add no more features and go to Task 11.
+
+## Hard rules
+
+- Keep the name Decodify everywhere, and keep `U` on Level Select unlocking every level.
+- The game must be fully playable with AI offline, with no console errors.
+- Never await a model call in the game loop.
+- No API keys in `src/`. Never commit `.env.local`.
+- No new npm dependencies. No `any` in `src/`.
+- Never delete or weaken an existing test.
+- Use the maps in `plan/levels/`. Do not redraw them unless the user asks after playtesting.
+- Keep game rules in Phaser-free modules, as the design describes.
+- If the plan conflicts with the real code, stop and explain before changing the design (in auto mode, follow the auto mode rule).
+- Never claim a check passed without running it.
