@@ -27,6 +27,9 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cards = [];
+    this.selected = 0;
+
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -51,8 +54,9 @@ export class LevelSelectScene extends Phaser.Scene {
 
     let worldIndex = 0;
     for (const world of WORLDS) {
+      const labelY = 140 + worldIndex * 180;
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
+        .text(GAME.WIDTH / 2, labelY, world.name, {
           fontFamily: GAME.MONO,
           fontSize: '14px',
           color: '#ffe9a8',
@@ -60,7 +64,7 @@ export class LevelSelectScene extends Phaser.Scene {
         .setOrigin(0.5);
 
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
+        this.createCard(world, level, localIndex, labelY + 84);
       });
       worldIndex += 1;
     }
@@ -69,8 +73,8 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
+        '← → / A D  select        ENTER / Z / W / ↑  play        1-9  quick        U  unlock all        ESC  back',
+        { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
@@ -78,8 +82,13 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-A', () => this.move(-1));
+    this.input.keyboard?.on('keydown-D', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
+    this.input.keyboard?.on('keydown-Z', () => this.startSelected());
+    this.input.keyboard?.on('keydown-W', () => this.startSelected());
+    this.input.keyboard?.on('keydown-UP', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
@@ -99,7 +108,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
     const width = 230;
-    const height = 168;
+    const height = 130;
     const gap = 34;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
@@ -108,17 +117,17 @@ export class LevelSelectScene extends Phaser.Scene {
     frame.setStrokeStyle(2, 0xffffff, 0.2);
 
     const number = this.add
-      .text(0, -height / 2 + 8, level.id, {
+      .text(0, -height / 2 + 6, level.id, {
         fontFamily: GAME.MONO,
-        fontSize: '13px',
+        fontSize: '12px',
         color: '#9fb4cc',
       })
       .setOrigin(0.5, 0);
 
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, -10, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: '20px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
         wordWrap: { width: width - 30 },
@@ -127,18 +136,18 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 28, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         color: '#b9c9dd',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 18, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
-        fontSize: '14px',
+        fontSize: '13px',
         fontStyle: 'bold',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
       })

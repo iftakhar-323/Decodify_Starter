@@ -4,7 +4,7 @@ Work from top to bottom. Tick a box only after its checks pass and it is committ
 Task 11 must start 45 minutes before the deadline, even if earlier boxes are empty.
 
 - [x] **Task 0** [Setup](tasks/00-setup.md)
-- [ ] **Task 1** [Fix starter bugs and Level Select](tasks/01-fix-starter-bugs-and-level-select.md)
+- [x] **Task 1** [Fix starter bugs and Level Select](tasks/01-fix-starter-bugs-and-level-select.md)
 - [ ] **Task 2** [Run state and checkpoints](tasks/02-run-state-and-checkpoints.md)
 - [ ] **Task 3** [Hack core](tasks/03-hack-core.md)
 - [ ] **Task 4** [Hack world objects](tasks/04-hack-world-objects.md)

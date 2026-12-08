@@ -149,6 +149,9 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    this.input.keyboard?.on('keydown-Z', () => this.play());
+    this.input.keyboard?.on('keydown-W', () => this.play());
+    this.input.keyboard?.on('keydown-UP', () => this.play());
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }

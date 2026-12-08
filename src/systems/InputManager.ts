@@ -26,23 +26,23 @@ class InputManager {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (CAPTURED.has(event.code)) {
-      event.preventDefault();
-      if (event.repeat) return;
-      this.held.add(event.code);
-      if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
-    }
+    if (!CAPTURED.has(event.code)) return;
+    // Only block Space scrolling. Do not preventDefault on movement keys —
+    // Phaser ignores defaultPrevented keyboard events, which breaks Level Select.
+    if (event.code === 'Space') event.preventDefault();
+    if (event.repeat) return;
+    this.held.add(event.code);
+    if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
-    if (CAPTURED.has(event.code)) {
-      event.preventDefault();
-      this.held.delete(event.code);
-    }
+    if (!CAPTURED.has(event.code)) return;
+    this.held.delete(event.code);
   };
 
   private onBlur = (): void => {
     this.held.clear();
+    this.jumpQueued = false;
     this.touch.left = this.touch.right = this.touch.jump = false;
   };
 

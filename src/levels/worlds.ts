@@ -54,7 +54,7 @@ export function getLevel(id: string): LevelDef | undefined {
 }
 
 export function nextLevel(id: string): LevelDef | undefined {
-  const levels = allLevels();
+  const levels = WORLDS.flatMap((world) => world.levels);
   const index = levels.findIndex((level) => level.id === id);
   return index >= 0 ? levels[index + 1] : undefined;
 }
