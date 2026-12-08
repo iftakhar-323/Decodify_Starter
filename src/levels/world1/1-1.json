@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
+  "hint": "Move: A / D. Jump: Space. Hack the game: E.",
   "map": [
     "................................................................",
     "................................................................",
@@ -133,6 +133,22 @@
       "type": "coin",
       "x": 52,
       "y": 11
+    },
+    {
+      "type": "npc.root",
+      "x": 5,
+      "y": 14,
+      "name": "ROOT",
+      "lines": [
+        "You are awake. Good. The game is broken.",
+        "See the red firewall? Press E.",
+        "Type OPEN, or just press 3."
+      ]
+    },
+    {
+      "type": "gate",
+      "x": 17,
+      "y": 14
     },
     {
       "type": "enemy.walker",

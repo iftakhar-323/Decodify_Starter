@@ -35,15 +35,41 @@
   ],
   "objects": [
     {
-      "type": "npc.keeper",
+      "type": "npc.root",
       "x": 5,
       "y": 14,
-      "name": "Keeper",
+      "name": "ROOT",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "Springs do the work for you.",
+        "Down drops you through thin platforms.",
+        "Outlines up high? Try BRIDGE."
       ]
+    },
+    {
+      "type": "phantom",
+      "x": 40,
+      "y": 12,
+      "w": 4
+    },
+    {
+      "type": "coin",
+      "x": 40,
+      "y": 11
+    },
+    {
+      "type": "coin",
+      "x": 41,
+      "y": 11
+    },
+    {
+      "type": "coin",
+      "x": 42,
+      "y": 11
+    },
+    {
+      "type": "coin",
+      "x": 43,
+      "y": 11
     },
     {
       "type": "coin",

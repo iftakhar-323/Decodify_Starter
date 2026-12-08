@@ -7,6 +7,7 @@ import type { Phantom } from '@/entities/Phantom';
 import type { RamChip } from '@/entities/RamChip';
 import type { Enemy } from '@/entities/Enemy';
 import type { Spikes } from '@/entities/Spikes';
+import type { Tracer } from '@/entities/enemies/Tracer';
 import { GAME } from '@/config/game';
 import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
@@ -79,6 +80,7 @@ export class HackController {
     switch (op) {
       case 'freeze':
         this.forEnemies((e) => e.setFrozen(true));
+        this.forTracers((t) => t.setFrozen(true));
         break;
       case 'bridge':
         this.forPhantoms((p) => p.setSolid(true));
@@ -100,6 +102,7 @@ export class HackController {
     switch (op) {
       case 'freeze':
         this.forEnemies((e) => e.setFrozen(false));
+        this.forTracers((t) => t.setFrozen(false));
         break;
       case 'bridge':
         this.forPhantoms((p) => p.setSolid(false));
@@ -131,6 +134,10 @@ export class HackController {
 
   private forEnemies(fn: (e: Enemy) => void): void {
     for (const child of this.scene.groups.enemies.getChildren()) fn(child as Enemy);
+  }
+
+  private forTracers(fn: (t: Tracer) => void): void {
+    for (const child of this.scene.groups.tracers.getChildren()) fn(child as Tracer);
   }
 
   private forPhantoms(fn: (p: Phantom) => void): void {

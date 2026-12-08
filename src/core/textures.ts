@@ -28,6 +28,8 @@ export const TEX = {
   tileOneway: 'tile-oneway',
   checkpoint: 'checkpoint',
   ram: 'ram',
+  leak: 'leak',
+  tracer: 'tracer',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -237,6 +239,32 @@ function drawRam(ctx: Ctx): void {
   ctx.fillRect(22, 12, 2, 8);
   ctx.fillStyle = '#e8fff8';
   ctx.fillRect(10, 12, 4, 2);
+}
+
+function drawLeak(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  circle(ctx, 16, 18, 12);
+  ctx.fillStyle = '#c084fc';
+  ctx.fill();
+  circle(ctx, 16, 14, 8);
+  ctx.fillStyle = '#e9d5ff';
+  ctx.fill();
+  ctx.fillStyle = '#4c1d95';
+  ctx.fillRect(11, 12, 3, 3);
+  ctx.fillRect(18, 12, 3, 3);
+}
+
+function drawTracer(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Ghostly hero silhouette
+  ctx.fillStyle = 'rgba(183, 148, 246, 0.85)';
+  rounded(ctx, 10, 6, 12, 10, 3);
+  ctx.fill();
+  rounded(ctx, 8, 16, 16, 12, 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillRect(12, 10, 2, 2);
+  ctx.fillRect(18, 10, 2, 2);
 }
 
 function drawGoal(ctx: Ctx): void {
@@ -471,6 +499,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.leak, 32, 32, drawLeak);
+  makeCanvas(scene, TEX.tracer, 32, 32, drawTracer);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';

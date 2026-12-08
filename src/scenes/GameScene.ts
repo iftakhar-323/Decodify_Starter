@@ -20,6 +20,7 @@ import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { RamChip } from '@/entities/RamChip';
+import type { Tracer } from '@/entities/enemies/Tracer';
 import { HackController } from '@/hack/HackController';
 import type { DeathCause, LevelDef, RunResult } from '@/types';
 
@@ -34,6 +35,7 @@ export interface WorldGroups {
   gates: Phaser.Physics.Arcade.StaticGroup;
   phantoms: Phaser.Physics.Arcade.StaticGroup;
   chips: Phaser.Physics.Arcade.StaticGroup;
+  tracers: Phaser.Physics.Arcade.Group;
 }
 
 interface GameSceneData {
@@ -103,6 +105,7 @@ export class GameScene extends Phaser.Scene {
       gates: this.physics.add.staticGroup(),
       phantoms: this.physics.add.staticGroup(),
       chips: this.physics.add.staticGroup(),
+      tracers: this.physics.add.group({ allowGravity: false }),
     };
 
     this.level = new LevelManager(this, def);
@@ -203,6 +206,10 @@ export class GameScene extends Phaser.Scene {
       this.handleEnemy(object as Enemy);
     });
 
+    this.physics.add.overlap(this.player, this.groups.tracers, (_p, object) => {
+      this.handleTracer(object as Tracer);
+    });
+
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
       this.killPlayer('spike');
     });
@@ -265,6 +272,20 @@ export class GameScene extends Phaser.Scene {
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
+  private handleTracer(tracer: Tracer): void {
+    if (this.dying || this.finished || tracer.isFrozen) return;
+    if (!this.player.hurt(tracer.x, this.time.now)) return;
+    tracer.onHitPlayer();
+    this.burst(this.player.x, this.player.y, 0xb794f6, 5);
+    const tileX = Math.floor(this.player.x / GAME.TILE_SIZE);
+    gameState.recordDeath({ cause: 'enemy', tileX });
+    const alive = gameState.loseLife();
+    if (!alive) {
+      gameState.deaths += 1;
+      this.beginFatalDeath('enemy', false);
+    }
+  }
+
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive || this.dying || this.finished) return;
 
@@ -272,10 +293,14 @@ export class GameScene extends Phaser.Scene {
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
+      const defeated = enemy.onStomp();
+      player.bounce();
+      if (!defeated) {
+        this.burst(enemy.x, enemy.y, 0xc084fc, 4);
+        return;
+      }
       const index = enemy.getData('specIndex') as number | undefined;
       if (typeof index === 'number') gameState.consume(index);
-      if (!enemy.onStomp()) return;
-      player.bounce();
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);

@@ -4,10 +4,12 @@ import { Coin } from '@/entities/Coin';
 import { Gate } from '@/entities/Gate';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
-import { Npc } from '@/entities/Npc';
 import { Phantom } from '@/entities/Phantom';
 import { RamChip } from '@/entities/RamChip';
+import { Leak } from '@/entities/enemies/Leak';
+import { Tracer } from '@/entities/enemies/Tracer';
 import { Walker } from '@/entities/enemies/Walker';
+import { Npc } from '@/entities/Npc';
 import { gameState } from '@/systems/GameState';
 
 /**
@@ -44,6 +46,12 @@ registerEntity('ram', (scene, spec) => new RamChip(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 
+registerEntity('enemy.leak', (scene, spec) => new Leak(scene, spec.x, spec.y));
+
+registerEntity('enemy.tracer', (scene, spec) => {
+  return new Tracer(scene, spec.x, spec.y, Number(spec.triggerX ?? 0));
+});
+
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 
 registerEntity('platform.moving', (scene, spec) => {
@@ -58,8 +66,14 @@ registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {
     name: String(spec.name ?? 'Keeper'),
     lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
-    // Optional: `"texture": "npc-smith"` in level JSON after preloading
-    // `assets/npc-smith.png`. See docs/CHARACTERS.md.
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
+
+registerEntity('npc.root', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'ROOT'),
+    lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
     texture: typeof spec.texture === 'string' ? spec.texture : undefined,
   });
 });
