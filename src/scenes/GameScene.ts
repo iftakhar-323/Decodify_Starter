@@ -136,6 +136,7 @@ export class GameScene extends Phaser.Scene {
 
     this.events.once('shutdown', () => {
       this.hack?.destroy();
+      this.scene.stop(SCENES.TERMINAL);
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -236,10 +237,22 @@ export class GameScene extends Phaser.Scene {
       if (this.finished || this.dying) return;
       this.scene.restart({ levelId: this.levelDef.id, respawn: false });
     });
+    this.input.keyboard?.on('keydown-E', (event: KeyboardEvent) => {
+      event.preventDefault();
+      this.openTerminal();
+    });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
+  }
+
+  openTerminal(): void {
+    if (this.finished || this.dying) return;
+    if (this.scene.isPaused() || this.scene.isActive(SCENES.TERMINAL)) return;
+    this.scene.pause();
+    this.scene.launch(SCENES.TERMINAL);
+    this.scene.bringToTop(SCENES.TERMINAL);
   }
 
   /* ------------------------------------------------------- interaction */
@@ -369,6 +382,7 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.finished || this.dying) return;
+    if (this.scene.isActive(SCENES.TERMINAL)) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

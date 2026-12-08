@@ -7,7 +7,7 @@ Task 11 must start 45 minutes before the deadline, even if earlier boxes are emp
 - [x] **Task 1** [Fix starter bugs and Level Select](tasks/01-fix-starter-bugs-and-level-select.md)
 - [x] **Task 2** [Run state and checkpoints](tasks/02-run-state-and-checkpoints.md)
 - [x] **Task 3** [Hack core](tasks/03-hack-core.md)
-- [ ] **Task 4** [Hack world objects](tasks/04-hack-world-objects.md)
+- [x] **Task 4** [Hack world objects](tasks/04-hack-world-objects.md)
 - [ ] **Task 5** [Terminal, HUD and touch](tasks/05-terminal-hud-and-touch.md)
 - [ ] **Task 6** [Original enemies](tasks/06-original-enemies.md)
 - [ ] **Task 7** [Levels and themes](tasks/07-levels-and-themes.md)

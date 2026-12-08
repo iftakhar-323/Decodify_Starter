@@ -39,6 +39,7 @@ export const SCENES = {
   HUD: 'Hud',
   PAUSE: 'Pause',
   RESULT: 'Result',
+  TERMINAL: 'Terminal',
 } as const;
 
 export const SAVE_KEY = 'decodify.save.v1';
