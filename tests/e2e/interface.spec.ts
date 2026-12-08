@@ -220,3 +220,17 @@ for (const key of ['Enter', 'Space', 'z', 'w', 'ArrowUp']) {
     await waitScene(page, 'Game');
   });
 }
+
+for (const size of [
+  { width: 1920, height: 937 },
+  { width: 900, height: 900 },
+]) {
+  test(`the canvas is centred at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await boot(page);
+    const box = await page.locator('canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    expect(Math.abs(box.x * 2 + box.width - size.width)).toBeLessThan(3);
+    expect(Math.abs(box.y * 2 + box.height - size.height)).toBeLessThan(3);
+  });
+}
