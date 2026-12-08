@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bus } from '@/core/EventBus';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
@@ -103,10 +104,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.buffer > 0) {
       if (this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
+        bus.emit('sfx', { name: 'jump' });
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
       } else if (this.tryAirJump()) {
+        bus.emit('sfx', { name: 'jump' });
         this.buffer = 0;
         this.jumpCutDone = false;
       }

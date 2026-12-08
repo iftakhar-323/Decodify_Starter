@@ -11,6 +11,9 @@ import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { TerminalScene } from '@/scenes/TerminalScene';
+import { synth } from '@/audio/Synth';
+import { settings } from '@/systems/Settings';
+import { SCENES } from '@/config/game';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -55,5 +58,16 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+
+synth.mount();
+
+window.addEventListener('keydown', (event: KeyboardEvent) => {
+  if (event.key !== 'm' && event.key !== 'M') return;
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+  const active = game.scene.getScenes(true);
+  if (active.some((scene) => scene.scene.key === SCENES.TERMINAL)) return;
+  settings.toggle('muted');
+});
 
 export default game;

@@ -1,4 +1,5 @@
 import { bus } from '@/core/EventBus';
+import { settings } from '@/systems/Settings';
 import type { Checkpoint, DeathRecord } from '@/types';
 
 /**
@@ -107,6 +108,10 @@ class GameState {
 
   /** Returns true when the player still has lives left. */
   loseLife(): boolean {
+    if (settings.get('assist')) {
+      bus.emit('lives:changed', { lives: this.lives });
+      return true;
+    }
     this.lives = Math.max(0, this.lives - 1);
     bus.emit('lives:changed', { lives: this.lives });
     return this.lives > 0;

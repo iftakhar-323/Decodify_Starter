@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
+import { synth } from '@/audio/Synth';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
@@ -38,6 +39,7 @@ export interface WorldGroups {
   phantoms: Phaser.Physics.Arcade.StaticGroup;
   chips: Phaser.Physics.Arcade.StaticGroup;
   tracers: Phaser.Physics.Arcade.Group;
+  fragments: Phaser.Physics.Arcade.Group;
 }
 
 interface GameSceneData {
@@ -80,6 +82,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.levelDef = def;
+    synth.setTheme(def.theme);
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
@@ -110,6 +113,7 @@ export class GameScene extends Phaser.Scene {
       phantoms: this.physics.add.staticGroup(),
       chips: this.physics.add.staticGroup(),
       tracers: this.physics.add.group({ allowGravity: false }),
+      fragments: this.physics.add.group({ allowGravity: false }),
     };
 
     this.level = new LevelManager(this, def);
@@ -277,6 +281,7 @@ export class GameScene extends Phaser.Scene {
     const index = coin.getData('specIndex') as number | undefined;
     if (typeof index === 'number') gameState.consume(index);
     gameState.addCoin();
+    bus.emit('sfx', { name: 'coin' });
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -310,6 +315,7 @@ export class GameScene extends Phaser.Scene {
       const index = enemy.getData('specIndex') as number | undefined;
       if (typeof index === 'number') gameState.consume(index);
       gameState.addScore(enemy.points);
+      bus.emit('sfx', { name: 'stomp' });
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
@@ -335,6 +341,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    bus.emit('sfx', { name: 'spring' });
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -355,6 +362,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    bus.emit('sfx', { name: 'hurt' });
     this.player.kill();
     this.cameras.main.shake(140, 0.009);
 
@@ -384,6 +392,7 @@ export class GameScene extends Phaser.Scene {
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
 
+    bus.emit('sfx', { name: 'win' });
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
@@ -416,6 +425,7 @@ export class GameScene extends Phaser.Scene {
   private pauseGame(): void {
     if (this.finished || this.dying) return;
     if (this.scene.isActive(SCENES.TERMINAL)) return;
+    synth.setPaused(true);
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
