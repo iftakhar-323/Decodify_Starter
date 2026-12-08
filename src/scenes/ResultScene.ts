@@ -119,12 +119,12 @@ export class ResultScene extends Phaser.Scene {
 
   private startNext(levelId: string): void {
     gameState.startLevel(levelId);
-    this.scene.start(SCENES.GAME, { levelId });
+    this.scene.start(SCENES.GAME, { levelId, respawn: false });
   }
 
   private retry(): void {
     gameState.startRun(this.result.levelId);
-    this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
+    this.scene.start(SCENES.GAME, { levelId: this.result.levelId, respawn: false });
   }
 
   private toSelect(): void {

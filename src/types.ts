@@ -60,6 +60,33 @@ export interface Theme {
   accent: number;
 }
 
+export type DeathCause = 'pit' | 'spike' | 'enemy';
+
+export interface DeathRecord {
+  cause: DeathCause;
+  tileX: number;
+}
+
+export interface Checkpoint {
+  x: number;
+  y: number;
+  coins: number;
+  score: number;
+  levelCoins: number;
+  consumed: number[];
+}
+
+export type SfxName =
+  | 'jump'
+  | 'coin'
+  | 'stomp'
+  | 'hurt'
+  | 'spring'
+  | 'hack'
+  | 'error'
+  | 'checkpoint'
+  | 'win';
+
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
@@ -77,6 +104,8 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+  checkpoint: { x: number; y: number };
+  sfx: { name: SfxName };
 }
 
 /** Result handed to the ResultScene. */
@@ -86,4 +115,8 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  deaths?: number;
+  hacks?: number;
+  timeMs?: number;
+  totalCoins?: number;
 }

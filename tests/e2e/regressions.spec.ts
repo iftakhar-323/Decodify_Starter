@@ -185,3 +185,78 @@ test('Down drops through a one-way platform', async ({ page }) => {
   expect(afterY - beforeY).toBeGreaterThan(40);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('R does not farm coins', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToLevel(page);
+
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const game = (
+        window as {
+          __DECODIFY__?: {
+            scene: {
+              getScene: (key: string) => {
+                player: { body: { reset: (x: number, y: number) => void } };
+                groups: { coins: { getChildren: () => Array<{ x: number; y: number; active: boolean }> } };
+              };
+            };
+          };
+        }
+      ).__DECODIFY__;
+      const scene = game!.scene.getScene('Game');
+      const coin = scene.groups.coins.getChildren().find((c) => c.active);
+      if (coin) scene.player.body.reset(coin.x, coin.y);
+    });
+    await page.waitForTimeout(250);
+    await page.keyboard.press('r');
+    await page.waitForTimeout(700);
+  }
+
+  const hudCoins = await page.evaluate(() => {
+    const scene = (
+      window as {
+        __DECODIFY__: {
+          scene: { getScene: (k: string) => { children: { list: Array<{ text?: string }> } } };
+        };
+      }
+    ).__DECODIFY__.scene.getScene('Hud');
+    const texts = scene.children.list.filter((obj) => typeof obj.text === 'string') as Array<{
+      text: string;
+    }>;
+    const coinLabel = texts.find((t) => /^\d+$/.test(t.text));
+    return coinLabel?.text ?? 'missing';
+  });
+
+  expect(hudCoins).toBe('0');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('R during the final death does not revive', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToLevel(page);
+
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const scene = (
+        window as {
+          __DECODIFY__: { scene: { getScene: (key: string) => { killPlayer: (cause: string) => void } } };
+        }
+      ).__DECODIFY__.scene.getScene('Game');
+      scene.killPlayer('pit');
+    });
+    if (i < 2) await page.waitForTimeout(950);
+  }
+
+  await page.keyboard.press('r');
+  await page.waitForFunction(
+    () =>
+      (window as { __DECODIFY__?: { scene: { isActive: (k: string) => boolean } } }).__DECODIFY__?.scene.isActive(
+        'Result',
+      ),
+    null,
+    { timeout: 5000 },
+  );
+
+  expect(errors, errors.join('\n')).toEqual([]);
+});

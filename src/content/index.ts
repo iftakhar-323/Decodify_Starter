@@ -1,9 +1,11 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { gameState } from '@/systems/GameState';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -22,6 +24,12 @@ import { Walker } from '@/entities/enemies/Walker';
 /* ------------------------------------------------------------ built-ins */
 
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
+
+registerEntity('checkpoint', (scene, spec) => {
+  const index = typeof spec.specIndex === 'number' ? spec.specIndex : -1;
+  const lit = index >= 0 && gameState.isConsumed(index);
+  return new Checkpoint(scene, spec.x, spec.y, lit);
+});
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 

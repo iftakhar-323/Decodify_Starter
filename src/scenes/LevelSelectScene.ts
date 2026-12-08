@@ -191,6 +191,6 @@ export class LevelSelectScene extends Phaser.Scene {
     }
 
     gameState.startRun(card.level.id);
-    this.scene.start(SCENES.GAME, { levelId: card.level.id });
+    this.scene.start(SCENES.GAME, { levelId: card.level.id, respawn: false });
   }
 }

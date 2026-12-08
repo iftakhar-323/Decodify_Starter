@@ -23,3 +23,5 @@ Task 11 must start 45 minutes before the deadline, even if earlier boxes are emp
 ## Notes
 
 Record anything the next task needs to know: plan conflicts, changed names, known bugs.
+
+- Task 1: InputManager no longer preventDefault on movement keys (Phaser ignores defaultPrevented events). Space still preventDefault. Spring maxVelocity Y raised to allow springVelocity. Drop-through uses processCallback + brief downward nudge.

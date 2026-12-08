@@ -18,7 +18,8 @@ import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { Checkpoint } from '@/entities/Checkpoint';
+import type { DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -27,10 +28,12 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
   levelId?: string;
+  respawn?: boolean;
 }
 
 /**
@@ -68,7 +71,14 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
-    gameState.startLevel(def.id);
+
+    if (gameState.currentLevelId !== def.id) {
+      gameState.startLevel(def.id);
+    } else if (data.respawn) {
+      gameState.respawn();
+    } else {
+      gameState.restartLevel();
+    }
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -83,12 +93,16 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const checkpoint = gameState.checkpoint;
+    const spawn = checkpoint
+      ? { x: checkpoint.x, y: checkpoint.y }
+      : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -124,10 +138,11 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    gameState.timeMs += delta;
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('pit');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -165,11 +180,15 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.killPlayer('spike');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
       this.handleSpring(object as Spring);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      (object as Checkpoint).activate();
     });
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
@@ -187,7 +206,8 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (this.finished || this.dying) return;
+      this.scene.restart({ levelId: this.levelDef.id, respawn: false });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -199,17 +219,21 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
+    const index = coin.getData('specIndex') as number | undefined;
+    if (typeof index === 'number') gameState.consume(index);
     gameState.addCoin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || this.dying || this.finished) return;
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
+      const index = enemy.getData('specIndex') as number | undefined;
+      if (typeof index === 'number') gameState.consume(index);
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
@@ -220,7 +244,14 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (!gameState.loseLife()) this.gameOver();
+    const tileX = Math.floor(player.x / GAME.TILE_SIZE);
+    gameState.recordDeath({ cause: 'enemy', tileX });
+
+    const alive = gameState.loseLife();
+    if (!alive) {
+      gameState.deaths += 1;
+      this.beginFatalDeath('enemy', false);
+    }
   }
 
   private handleSpring(spring: Spring): void {
@@ -234,16 +265,26 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  private killPlayer(cause: DeathCause): void {
+    if (this.dying || this.finished) return;
+    const tileX = Math.floor(this.player.x / GAME.TILE_SIZE);
+    gameState.recordDeath({ cause, tileX });
+    gameState.deaths += 1;
+
+    const alive = gameState.loseLife();
+    this.beginFatalDeath(cause, alive);
+  }
+
+  /** Shared dying path so a fatal enemy hit cannot reach the goal (C3). */
+  private beginFatalDeath(_cause: DeathCause, alive = false): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     this.player.kill();
-    const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
       else this.gameOver();
     });
   }

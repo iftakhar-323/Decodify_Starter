@@ -8,6 +8,7 @@ import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
+import { gameState } from '@/systems/GameState';
 import type { LevelDef, TileKind } from '@/types';
 
 /**
@@ -153,15 +154,22 @@ export class LevelManager {
   }
 
   private spawnObjects(): void {
-    for (const spec of this.def.objects ?? []) {
+    const objects = this.def.objects ?? [];
+    for (let i = 0; i < objects.length; i++) {
+      const spec = objects[i]!;
+      const isCheckpoint = spec.type === 'checkpoint';
+      if (gameState.isConsumed(i) && !isCheckpoint) continue;
+
       const world = {
         ...spec,
         x: tileCenter(spec.x, this.tileSize),
         y: tileCenter(spec.y, this.tileSize),
+        specIndex: i,
       };
 
       const object = createEntity(this.scene, world);
       if (!object) continue;
+      object.setData('specIndex', i);
       this.spawned.push(object);
 
       if (spec.type === 'goal') this.goal = object as Goal;
