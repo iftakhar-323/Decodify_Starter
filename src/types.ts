@@ -5,7 +5,7 @@
  * why the level validator and the unit tests can use it in plain Node.
  */
 
-import type { HackFailure, HackOp, TimedHackOp } from '@/hack/types';
+import type { HackFailure, HackOp, PatchId, TimedHackOp } from '@/hack/types';
 
 /** The kinds of tile the level loader understands. */
 export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
@@ -63,6 +63,8 @@ export interface Theme {
   tileTop: string;
   tileLight: string;
   tileBody: string;
+  /** Circuit-board look instead of hills and clouds. */
+  digital?: boolean;
 }
 
 export type DeathCause = 'pit' | 'spike' | 'enemy';
@@ -82,15 +84,7 @@ export interface Checkpoint {
 }
 
 export type SfxName =
-  | 'jump'
-  | 'coin'
-  | 'stomp'
-  | 'hurt'
-  | 'spring'
-  | 'hack'
-  | 'error'
-  | 'checkpoint'
-  | 'win';
+  'jump' | 'coin' | 'stomp' | 'hurt' | 'spring' | 'hack' | 'error' | 'checkpoint' | 'win';
 
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
@@ -116,6 +110,7 @@ export interface GameEvents {
   'hack:run': { op: HackOp };
   'hack:failed': { reason: HackFailure | 'unknown' };
   'hack:ended': { op: TimedHackOp };
+  'patch:changed': { patch: PatchId | null };
   'ram:changed': { ram: number; max: number };
 }
 

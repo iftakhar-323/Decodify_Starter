@@ -5,6 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { synth } from '@/audio/Synth';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { addGlow, addVignette } from '@/core/glow';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
@@ -135,7 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, { levelId: def.id, intro: !data.respawn });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -154,6 +155,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.createScanlines();
+    if (theme.digital) addGlow(this.player, 0x22d3ee, 80, 0.35);
+    if (theme.digital) addVignette(this);
     this.effectUnsubs.push(
       bus.on('hack:run', () => {
         if (settings.get('reducedMotion')) return;
@@ -336,22 +339,17 @@ export class GameScene extends Phaser.Scene {
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
+    if (this.hack.system.patch === 'hero.big') {
+      enemy.kill();
+      this.rewardDefeat(enemy);
+      return;
+    }
+
     if (stomping) {
       const defeated = enemy.onStomp();
       player.bounce();
-      if (!defeated) {
-        this.burst(enemy.x, enemy.y, 0xc084fc, 4);
-        return;
-      }
-      const index = enemy.getData('specIndex') as number | undefined;
-      if (typeof index === 'number') gameState.consume(index);
-      gameState.addScore(enemy.points);
-      this.hack.system.addRam();
-      bus.emit('ram:changed', { ram: this.hack.system.ram, max: 3 });
-      bus.emit('sfx', { name: 'stomp' });
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-      this.safeShake(70, 0.0035);
-      this.applyHitstop(60);
+      if (defeated) this.rewardDefeat(enemy);
+      else this.burst(enemy.x, enemy.y, 0xc084fc, 4);
       return;
     }
 
@@ -367,6 +365,19 @@ export class GameScene extends Phaser.Scene {
       gameState.deaths += 1;
       this.beginFatalDeath('enemy', false, enemy.label);
     }
+  }
+
+  private rewardDefeat(enemy: Enemy): void {
+    const index = enemy.getData('specIndex') as number | undefined;
+    if (typeof index === 'number') gameState.consume(index);
+    const points = enemy.points * enemy.pointScale;
+    gameState.addScore(points);
+    this.hack.refundRam();
+    bus.emit('sfx', { name: 'stomp' });
+    this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+    this.floatText(enemy.x, enemy.y - 20, `+${points}  +1 RAM`);
+    this.safeShake(70, 0.0035);
+    this.applyHitstop(60);
   }
 
   private handleSpring(spring: Spring): void {
@@ -568,6 +579,28 @@ export class GameScene extends Phaser.Scene {
       void aiHint(authored, this.levelDef.name).then((line) => {
         bus.emit('toast', { text: `ROOT: ${line ?? authored}` });
       });
+    });
+  }
+
+  private floatText(x: number, y: number, text: string): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#e8fff8',
+        stroke: '#0b1220',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: label,
+      y: y - 30,
+      alpha: 0,
+      duration: 900,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
     });
   }
 

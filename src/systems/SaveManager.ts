@@ -124,8 +124,7 @@ export class SaveManager {
     const previous = this.data.best[levelId];
     let timeMs = previous?.timeMs;
     if (entry.timeMs !== undefined) {
-      timeMs =
-        timeMs === undefined ? entry.timeMs : Math.min(timeMs, entry.timeMs);
+      timeMs = timeMs === undefined ? entry.timeMs : Math.min(timeMs, entry.timeMs);
     }
     this.data.best[levelId] = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),

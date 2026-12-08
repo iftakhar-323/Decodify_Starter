@@ -2,10 +2,18 @@ import { interpretWithAi, type HackContext } from '@/ai/interpret';
 import { isAiConfigured } from '@/ai/client';
 import { bus } from '@/core/EventBus';
 import { GAME } from '@/config/game';
-import { parseCommand } from '@/hack/commands';
+import { parseProgram } from '@/hack/program';
 import { HackSystem, RAM_MAX } from '@/hack/HackSystem';
 import { secretReply } from '@/hack/secrets';
-import { HACK_OPS, type HackOp, type HackResult, type TimedHackOp } from '@/hack/types';
+import {
+  HACK_OPS,
+  isPatch,
+  type HackOp,
+  type HackResult,
+  type HackStep,
+  type PatchId,
+  type TimedHackOp,
+} from '@/hack/types';
 import type { Gate } from '@/entities/Gate';
 import type { Phantom } from '@/entities/Phantom';
 import type { RamChip } from '@/entities/RamChip';
@@ -54,15 +62,53 @@ export class HackController {
     return result;
   }
 
+  /** Run one or two steps, or none at all if the program cannot finish. */
+  runProgram(steps: readonly HackStep[]): HackResult {
+    const check = this.system.canRun(steps, this.nearestClosedGate() !== null);
+    if (!check.ok) {
+      bus.emit('hack:failed', { reason: check.reason });
+      bus.emit('sfx', { name: 'error' });
+      return check;
+    }
+    for (const step of steps) {
+      if (isPatch(step)) this.runPatch(step);
+      else this.run(step);
+    }
+    return check;
+  }
+
+  /** Defeating an enemy pays back 1 RAM. */
+  refundRam(): void {
+    this.system.addRam();
+    this.emitRam();
+  }
+
+  private runPatch(patch: PatchId): void {
+    if (!this.system.applyPatch(patch).ok) return;
+    gameState.hacks += 1;
+    this.showPatch(patch);
+    bus.emit('sfx', { name: 'hack' });
+    this.emitRam();
+  }
+
+  private showPatch(patch: PatchId | null): void {
+    this.scene.player.setGiant(patch === 'hero.big');
+    this.scene.player.speedScale = patch === 'hero.fast' ? 1.35 : 1;
+    this.forEnemies((enemy) => enemy.setPatch(patch));
+    bus.emit('patch:changed', { patch });
+  }
+
   submit(text: string): void {
     const secret = secretReply(text);
     if (secret) {
       bus.emit('toast', { text: secret });
       return;
     }
-    const op = parseCommand(text);
-    if (op) {
-      this.run(op);
+    // Any new command replaces an AI request that is still in flight.
+    const req = ++this.requestGen;
+    const program = parseProgram(text);
+    if (program) {
+      this.runProgram(program);
       return;
     }
 
@@ -72,7 +118,6 @@ export class HackController {
       return;
     }
 
-    const req = ++this.requestGen;
     bus.emit('toast', { text: 'ROOT is compiling...' });
     const ctx = this.buildContext();
     void interpretWithAi(text, ctx).then((reply) => {
@@ -82,7 +127,7 @@ export class HackController {
         bus.emit('sfx', { name: 'error' });
         return;
       }
-      const result = this.run(reply.op);
+      const result = this.runProgram(reply.steps);
       if (result.ok) {
         bus.emit('toast', { text: `ROOT: ${reply.line}` });
       }
@@ -91,7 +136,9 @@ export class HackController {
 
   update(deltaMs: number): void {
     const before = this.system.ram;
+    const patchBefore = this.system.patch;
     const ended = this.system.update(deltaMs);
+    if (patchBefore !== this.system.patch) this.showPatch(this.system.patch);
     for (const op of ended) {
       this.end(op);
       bus.emit('hack:ended', { op });
@@ -114,12 +161,15 @@ export class HackController {
       nearby.add(obj.type);
     }
 
-    const active = HACK_OPS.filter((op) => op !== 'open' && this.system.isActive(op as TimedHackOp));
+    const active = HACK_OPS.filter(
+      (op) => op !== 'open' && this.system.isActive(op as TimedHackOp),
+    );
 
     return {
       levelName: this.scene.levelDef.name,
       nearby: [...nearby],
       active,
+      patch: this.system.patch,
       ram: this.system.ram,
     };
   }
@@ -221,8 +271,8 @@ export class HackController {
   }
 
   hasActiveHack(): boolean {
-    return (['freeze', 'bridge', 'float', 'disarm'] as TimedHackOp[]).some((op) =>
-      this.system.isActive(op),
+    return (
+      this.system.patch !== null || HACK_OPS.some((op) => op !== 'open' && this.system.isActive(op))
     );
   }
 }

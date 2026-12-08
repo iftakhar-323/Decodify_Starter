@@ -42,8 +42,12 @@ export class PauseScene extends Phaser.Scene {
       primary: true,
       onClick: () => this.resume(),
     }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 242, 'Restart level', { onClick: () => this.restart() }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 296, 'Quit to level select', { onClick: () => this.quit() }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 242, 'Restart level', {
+      onClick: () => this.restart(),
+    }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 296, 'Quit to level select', {
+      onClick: () => this.quit(),
+    }).setDepth(DEPTH.overlay);
 
     this.addSettingToggle('muted', 354, 'Sound');
     this.addSettingToggle('assist', 402, 'Assist');

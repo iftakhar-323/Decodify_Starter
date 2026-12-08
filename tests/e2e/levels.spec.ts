@@ -28,15 +28,24 @@ test('every authored level boots without registry warnings', async ({ page }) =>
 
   for (const id of LEVEL_IDS) {
     await page.evaluate((levelId) => {
-      const game = (window as { __DECODIFY__: { scene: { start: (k: string, data: object) => void } } })
-        .__DECODIFY__;
+      const game = (
+        window as { __DECODIFY__: { scene: { start: (k: string, data: object) => void } } }
+      ).__DECODIFY__;
       game.scene.start('Game', { levelId, respawn: false });
     }, id);
     await page.waitForTimeout(1000);
     const active = await page.evaluate(
       () =>
-        (window as { __DECODIFY__: { scene: { isActive: (k: string) => boolean; getScene: (k: string) => { levelDef?: { id: string } } } } })
-          .__DECODIFY__.scene.getScene('Game').levelDef?.id ?? null,
+        (
+          window as {
+            __DECODIFY__: {
+              scene: {
+                isActive: (k: string) => boolean;
+                getScene: (k: string) => { levelDef?: { id: string } };
+              };
+            };
+          }
+        ).__DECODIFY__.scene.getScene('Game').levelDef?.id ?? null,
     );
     expect(active).toBe(id);
   }

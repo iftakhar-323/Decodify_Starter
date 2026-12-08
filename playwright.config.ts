@@ -20,6 +20,8 @@ export default defineConfig({
     url: 'http://localhost:4317',
     timeout: 180_000,
     reuseExistingServer: false,
+    // Judges have no key, so test the offline build even if .env.local exists.
+    env: { VITE_AI_BASE_URL: '', VITE_AI_API_KEY: '' },
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 });

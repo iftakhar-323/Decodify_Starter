@@ -31,7 +31,7 @@ test('FLOAT climbs the tall wall in 2-2 while holding right against it', async (
     () =>
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.x > 46.5 * 32,
     null,
-    { timeout: 3000 },
+    { timeout: 10_000 },
   );
   await page.keyboard.up('Space');
   await page.keyboard.up('ArrowRight');

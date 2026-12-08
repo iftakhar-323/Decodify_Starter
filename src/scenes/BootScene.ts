@@ -82,7 +82,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('circuit');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
@@ -120,9 +120,7 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const aiLine = isAiConfigured()
-      ? 'AI: online mode'
-      : 'AI: offline mode (all hacks work)';
+    const aiLine = isAiConfigured() ? 'AI: online mode' : 'AI: offline mode (all hacks work)';
 
     this.add
       .text(centerX, 220, aiLine, {

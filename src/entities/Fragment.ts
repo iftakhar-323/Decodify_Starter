@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { addGlow } from '@/core/glow';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -19,6 +20,7 @@ export class Fragment extends Phaser.Physics.Arcade.Image {
     this.body.setSize(16, 16);
     this.body.setOffset(8, 8);
     scene.groups.fragments.add(this);
+    addGlow(this, 0x7ef2d0);
 
     scene.tweens.add({
       targets: this,

@@ -33,6 +33,9 @@ export const TEX = {
   leak: 'leak',
   tracer: 'tracer',
   fragment: 'fragment',
+  firewall: 'firewall',
+  halo: 'halo',
+  vignette: 'vignette',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -246,28 +249,42 @@ function drawRam(ctx: Ctx): void {
 
 function drawLeak(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  circle(ctx, 16, 18, 12);
+  circle(ctx, 16, 19, 12.5);
+  ctx.fillStyle = '#581c87';
+  ctx.fill();
+  circle(ctx, 16, 19, 11.5);
   ctx.fillStyle = '#c084fc';
   ctx.fill();
-  circle(ctx, 16, 14, 8);
+  // drip
+  circle(ctx, 24, 9, 3);
+  ctx.fill();
+  circle(ctx, 12, 13, 4);
   ctx.fillStyle = '#e9d5ff';
   ctx.fill();
-  ctx.fillStyle = '#4c1d95';
-  ctx.fillRect(11, 12, 3, 3);
-  ctx.fillRect(18, 12, 3, 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(9, 16, 5, 5);
+  ctx.fillRect(18, 16, 5, 5);
+  ctx.fillStyle = '#3b0764';
+  ctx.fillRect(10, 18, 3, 3);
+  ctx.fillRect(19, 18, 3, 3);
+  ctx.fillRect(13, 24, 6, 2);
 }
 
+/** A corrupted copy of BIT, torn into shifted scanline slices. */
 function drawTracer(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  // Ghostly hero silhouette
-  ctx.fillStyle = 'rgba(183, 148, 246, 0.85)';
-  rounded(ctx, 10, 6, 12, 10, 3);
-  ctx.fill();
-  rounded(ctx, 8, 16, 16, 12, 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.fillRect(12, 10, 2, 2);
-  ctx.fillRect(18, 10, 2, 2);
+  for (let y = 5; y < 29; y += 4) {
+    const shift = [0, 3, -2, 1, -3, 2][(y - 5) / 4] ?? 0;
+    ctx.fillStyle = '#b794f6';
+    ctx.fillRect(7 + shift, y, 18, 3);
+    ctx.fillStyle = '#ff4d6d';
+    ctx.fillRect(5 + shift, y, 2, 3);
+  }
+  ctx.fillStyle = '#12061f';
+  ctx.fillRect(9, 10, 15, 9);
+  ctx.fillStyle = '#ff4d6d';
+  ctx.fillRect(12, 13, 3, 4);
+  ctx.fillRect(19, 13, 3, 4);
 }
 
 function drawFragment(ctx: Ctx): void {
@@ -373,55 +390,113 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
+/** BIT: a small process with a screen for a face and a loose cable for a scarf. */
 function drawHero(ctx: Ctx): void {
-  const cyan = '#22d3ee';
-  const cyanDark = '#0891b2';
-  const cable = '#ff6b6b';
-
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
-    ctx.save();
-    ctx.clearRect(ox, 0, 32, 32);
-
-    const bob = index >= 1 && index <= 4 && (index - 1) % 2 === 1 ? 1 : 0;
+    const running = index >= 1 && index <= 4;
+    const phase = running ? index - 1 : 0;
+    const bob = running && phase % 2 === 1 ? 1 : 0;
+    const jump = index === 5;
+    const fall = index === 6;
     const hurt = index === 7;
-    const blinkOff = index === 0 || index === 2 || index === 4;
 
-    ctx.fillStyle = cyan;
-    rounded(ctx, ox + 7, 8 + bob, 18, 18, 6);
+    // feet
+    const swing = running ? ([3, 0, -3, 0][phase] ?? 0) : 0;
+    const spread = fall || hurt ? 2 : 0;
+    const footY = jump ? 24 : 26;
+    ctx.fillStyle = '#0e4a5c';
+    rounded(ctx, ox + 9 + swing - spread, footY, 6, 4, 2);
     ctx.fill();
-    ctx.fillStyle = cyanDark;
-    rounded(ctx, ox + 9, 22 + bob, 14, 4, 2);
+    rounded(ctx, ox + 17 - swing + spread, footY, 6, 4, 2);
     ctx.fill();
 
-    ctx.fillStyle = cable;
-    ctx.fillRect(ox + 22, 14 + bob, 6, 2);
-    ctx.fillRect(ox + 25, 14 + bob, 2, 5);
+    // cable scarf, trailing behind
+    ctx.strokeStyle = '#ff6b6b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ox + 8, 20 + bob);
+    const tail = jump ? 25 : fall ? 13 : 18 + (phase % 2) * 3;
+    ctx.quadraticCurveTo(ox + 4, 20 + bob, ox + 2, tail);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 1, tail - 1, 3, 3);
 
+    // body
+    ctx.fillStyle = '#083344';
+    rounded(ctx, ox + 6, 5 + bob, 20, 22, 7);
+    ctx.fill();
+    ctx.fillStyle = '#22d3ee';
+    rounded(ctx, ox + 7, 6 + bob, 18, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = '#a5f3fc';
+    rounded(ctx, ox + 9, 7 + bob, 12, 2, 1);
+    ctx.fill();
+    ctx.fillStyle = '#0891b2';
+    ctx.fillRect(ox + 9, 23 + bob, 14, 2);
+
+    // screen
     ctx.fillStyle = '#041015';
-    ctx.fillRect(ox + 11, 13 + bob, 10, 8);
+    rounded(ctx, ox + 10, 10 + bob, 14, 10, 3);
+    ctx.fill();
+
+    // face
     if (hurt) {
       ctx.strokeStyle = '#ff8ba5';
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(ox + 12, 14 + bob);
-      ctx.lineTo(ox + 20, 20 + bob);
-      ctx.moveTo(ox + 20, 14 + bob);
-      ctx.lineTo(ox + 12, 20 + bob);
-      ctx.stroke();
-    } else if (!blinkOff) {
-      ctx.fillStyle = '#7ef2d0';
-      ctx.fillRect(ox + 18, 16 + bob, 2, 6);
+      for (const ex of [14, 20]) {
+        ctx.beginPath();
+        ctx.moveTo(ox + ex - 1.5, 13 + bob);
+        ctx.lineTo(ox + ex + 1.5, 16.5 + bob);
+        ctx.moveTo(ox + ex + 1.5, 13 + bob);
+        ctx.lineTo(ox + ex - 1.5, 16.5 + bob);
+        ctx.stroke();
+      }
+      return;
     }
-
-    ctx.strokeStyle = '#083344';
-    ctx.lineWidth = 1;
-    rounded(ctx, ox + 7, 8 + bob, 18, 18, 6);
-    ctx.stroke();
-    ctx.restore();
+    ctx.fillStyle = '#7ef2d0';
+    const eyeH = fall ? 5 : 4;
+    ctx.fillRect(ox + 13, 12 + bob, 2, eyeH);
+    ctx.fillRect(ox + 19, 12 + bob, 2, eyeH);
+    if (jump) ctx.fillRect(ox + 15, 17 + bob, 4, 2);
+    else ctx.fillRect(ox + 15, 18 + bob, 4, 1);
   };
 
+  ctx.clearRect(0, 0, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE);
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+}
+
+/** Seamless 32x64 strip of falling characters for firewall gates. */
+function drawFirewall(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 64);
+  ctx.fillStyle = 'rgba(255, 45, 85, 0.28)';
+  ctx.fillRect(6, 0, 20, 64);
+  ctx.fillStyle = '#ff4d6d';
+  ctx.fillRect(5, 0, 2, 64);
+  ctx.fillRect(25, 0, 2, 64);
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ['1', '0', 'x', '1', '0'].forEach((char, i) => {
+    ctx.fillStyle = i % 2 === 0 ? '#ffd0d8' : '#ff8ba5';
+    ctx.fillText(char, i % 2 === 0 ? 12 : 20, 6.4 + i * 12.8);
+  });
+}
+
+/** Printed traces on the body of digital tiles. */
+function drawTraces(ctx: Ctx, colour: string, top: number): void {
+  ctx.strokeStyle = colour;
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, top + 6.5);
+  ctx.lineTo(10, top + 6.5);
+  ctx.lineTo(15, top + 11.5);
+  ctx.lineTo(32, top + 11.5);
+  ctx.stroke();
+  ctx.fillStyle = colour;
+  ctx.fillRect(22, top + 10, 4, 4);
+  ctx.globalAlpha = 1;
 }
 
 /* ------------------------------------------------------------------- entry */
@@ -436,6 +511,10 @@ export function createGameTextures(scene: Phaser.Scene): void {
       ctx.fillRect(0, 0, 32, 32);
       ctx.fillStyle = 'rgba(0,0,0,0.12)';
       ctx.fillRect(0, 22, 32, 10);
+      if (theme.digital) {
+        drawTraces(ctx, theme.tileLight, 4);
+        return;
+      }
       ctx.strokeStyle = 'rgba(0,0,0,0.25)';
       ctx.strokeRect(0.5, 0.5, 31, 31);
     });
@@ -448,6 +527,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
       ctx.fillRect(0, 0, 32, 4);
       ctx.fillStyle = 'rgba(0,0,0,0.12)';
       ctx.fillRect(0, 9, 32, 2);
+      if (theme.digital) drawTraces(ctx, theme.tileLight, 12);
     });
   }
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
@@ -463,6 +543,21 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.leak, 32, 32, drawLeak);
   makeCanvas(scene, TEX.tracer, 32, 32, drawTracer);
   makeCanvas(scene, TEX.fragment, 32, 32, drawFragment);
+  makeCanvas(scene, TEX.halo, 64, 64, (ctx) => {
+    const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+  makeCanvas(scene, TEX.vignette, 240, 135, (ctx) => {
+    const gradient = ctx.createRadialGradient(120, 67, 70, 120, 67, 150);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 240, 135);
+  });
+  makeCanvas(scene, TEX.firewall, 32, 64, drawFirewall);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';

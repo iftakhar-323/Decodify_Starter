@@ -7,7 +7,8 @@ import type { GameScene } from '@/scenes/GameScene';
 export class Leak extends Enemy {
   private dir = -1;
   private grewMs = 0;
-  private baseHeight = 26;
+  /** Own growth, 1 to 2. Patches scale the drawing separately. */
+  private growth = 1;
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.leak, 0);
@@ -38,7 +39,7 @@ export class Leak extends Enemy {
       if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
     }
 
-    this.setVelocityX(this.dir * this.speed);
+    this.setVelocityX(this.dir * this.speed * this.speedScale);
     this.setFlipX(this.dir > 0);
 
     this.grewMs = Math.min(6000, this.grewMs + delta);
@@ -54,7 +55,7 @@ export class Leak extends Enemy {
   }
 
   override onStomp(): boolean {
-    if (this.scaleX >= 1.5) {
+    if (this.growth >= 1.5) {
       this.grewMs = 0;
       this.applyScale(1);
       this.clearTint();
@@ -64,10 +65,14 @@ export class Leak extends Enemy {
     return true;
   }
 
-  private applyScale(scale: number): void {
-    const prev = this.scaleY;
-    this.setScale(scale);
-    const added = this.baseHeight * (scale - prev);
-    this.y -= added / 2;
+  private applyScale(growth: number): void {
+    // The feet sit 16px below the centre, so lift by that much per unit grown.
+    this.y -= 16 * (growth - this.growth);
+    this.growth = growth;
+    this.refit();
+  }
+
+  protected override refit(): void {
+    super.refit(this.growth);
   }
 }

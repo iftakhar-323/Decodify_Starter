@@ -16,7 +16,11 @@ const DEFAULT_BASE_URL = '/llm/v1';
 const DEFAULT_MODEL = 'auto';
 const REQUEST_TIMEOUT_MS = 25_000;
 
+/** Wire format of the gateway. OpenAI-compatible unless set otherwise. */
+export type AiFormat = 'openai' | 'anthropic';
+
 export interface AiConfig {
+  format: AiFormat;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -49,10 +53,58 @@ function env(key: string): string | undefined {
 
 export function aiConfig(): AiConfig {
   return {
+    format: env('VITE_AI_FORMAT') === 'anthropic' ? 'anthropic' : 'openai',
     baseUrl: env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL,
     apiKey: env('VITE_AI_API_KEY') ?? '',
     model: env('VITE_AI_MODEL') ?? DEFAULT_MODEL,
   };
+}
+
+interface MessagesReply {
+  content?: Array<{ type?: string; text?: string }>;
+}
+
+const MAX_REPLY_TOKENS = 300;
+
+/** Build the request for the configured wire format. */
+function buildRequest(
+  config: AiConfig,
+  prompt: string,
+  options: AskOptions,
+): { path: string; headers: Record<string, string>; body: unknown } {
+  const { apiKey, model } = config;
+  const temperature = options.temperature ?? 0.7;
+  const user: ChatMessage = { role: 'user', content: prompt };
+
+  if (config.format === 'anthropic') {
+    return {
+      path: '/messages',
+      headers: { 'anthropic-version': '2023-06-01', ...(apiKey ? { 'x-api-key': apiKey } : {}) },
+      body: {
+        model,
+        max_tokens: MAX_REPLY_TOKENS,
+        temperature,
+        ...(options.system ? { system: options.system } : {}),
+        messages: [user],
+      },
+    };
+  }
+
+  const messages: ChatMessage[] = options.system
+    ? [{ role: 'system', content: options.system }, user]
+    : [user];
+  return {
+    path: '/chat/completions',
+    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+    body: { model, messages, temperature },
+  };
+}
+
+function replyText(format: AiFormat, data: unknown): string | undefined {
+  if (format === 'anthropic') {
+    return (data as MessagesReply).content?.find((block) => block.type === 'text')?.text;
+  }
+  return (data as ChatCompletion).choices?.[0]?.message?.content;
 }
 
 /**
@@ -61,34 +113,24 @@ export function aiConfig(): AiConfig {
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
   if (!isAiConfigured()) return null;
-  const { baseUrl, apiKey, model } = aiConfig();
+  const config = aiConfig();
+  const request = buildRequest(config, prompt, options);
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
-  const messages: ChatMessage[] = [];
-  if (options.system) messages.push({ role: 'system', content: options.system });
-  messages.push({ role: 'user', content: prompt });
-
   try {
-    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    const response = await fetch(`${config.baseUrl.replace(/\/+$/, '')}${request.path}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: options.temperature ?? 0.7,
-      }),
+      headers: { 'Content-Type': 'application/json', ...request.headers },
+      body: JSON.stringify(request.body),
       signal: controller.signal,
     });
 
     if (!response.ok) return null;
 
-    const data = (await response.json()) as ChatCompletion;
-    const text = data.choices?.[0]?.message?.content;
+    const data: unknown = await response.json();
+    const text = replyText(config.format, data);
     return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
   } catch {
     return null;

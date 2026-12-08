@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import type { PatchId } from '@/hack/types';
+import { fitBody, type BodyBox } from '@/utils/fitBody';
+
+/** Shared by every ground enemy: a 24x26 box standing on the frame's bottom edge. */
+export const ENEMY_BOX: BodyBox = { width: 24, height: 26, offsetX: 4, offsetY: 6 };
 
 /**
  * Base class for anything the player can stomp.
@@ -18,6 +23,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   label = 'Walker';
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  /** Multipliers set by enemy patches. */
+  speedScale = 1;
+  pointScale = 1;
+  protected visualScale = 1;
   private frozen = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
@@ -40,6 +49,21 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     } else if (this.alive) {
       this.clearTint();
     }
+  }
+
+  /** Apply or clear an enemy patch. Only the drawing grows, not the hitbox. */
+  setPatch(patch: PatchId | null): void {
+    if (!this.alive) return;
+    this.speedScale = patch === 'enemies.slow' ? 0.4 : patch === 'enemies.fast' ? 1.6 : 1;
+    this.pointScale = patch === 'enemies.big' ? 3 : patch === 'enemies.fast' ? 2 : 1;
+    this.visualScale = patch === 'enemies.big' ? 1.5 : 1;
+    this.refit();
+  }
+
+  /** Re-apply size after growth or a patch. */
+  protected refit(bodyScale = 1): void {
+    const scale = bodyScale * this.visualScale;
+    fitBody(this, ENEMY_BOX, scale, scale, bodyScale);
   }
 
   override preUpdate(time: number, delta: number): void {

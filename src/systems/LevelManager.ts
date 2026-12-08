@@ -93,9 +93,7 @@ export class LevelManager {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
             const tiles = tileKeysFor(this.def.theme);
-            this.scene.add
-              .image(px, py, exposedTop ? tiles.top : tiles.body)
-              .setDepth(DEPTH.tiles);
+            this.scene.add.image(px, py, exposedTop ? tiles.top : tiles.body).setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':

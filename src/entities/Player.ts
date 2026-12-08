@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { settings } from '@/systems/Settings';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
+import { fitBody } from '@/utils/fitBody';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
 
@@ -86,13 +87,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.landSquash();
     }
     this.wasOnGround = onGround;
+    this.applyVisual();
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     // Y max must allow spring launches (springVelocity can exceed maxFall).
-    this.body.setMaxVelocity(
-      TUNING.maxRun * 2.2,
-      Math.max(TUNING.maxFall, TUNING.springVelocity),
-    );
+    this.body.setMaxVelocity(TUNING.maxRun * 2.2, Math.max(TUNING.maxFall, TUNING.springVelocity));
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
@@ -106,7 +105,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
+    const target = dir * TUNING.maxRun * this.speedScale;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
@@ -204,17 +203,37 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else this.clearTint();
   }
 
+  /** Run speed multiplier from the hero.fast patch. */
+  speedScale = 1;
+  /** Drawn size only. The hitbox never changes; see fitBody. */
+  private visual = { size: 1, x: 1, y: 1 };
   private squash?: Phaser.Tweens.Tween;
+
+  setGiant(on: boolean): void {
+    this.scene.tweens.add({
+      targets: this.visual,
+      size: on ? 1.6 : 1,
+      duration: settings.get('reducedMotion') ? 0 : 220,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  private applyVisual(): void {
+    const { size, x, y } = this.visual;
+    if (this.scaleX === size * x && this.scaleY === size * y) return;
+    fitBody(this, this.spec.body, size * x, size * y);
+  }
 
   private landSquash(): void {
     if (settings.get('reducedMotion')) return;
     // Restart from the true size, or a quick second landing keeps the squash.
     this.squash?.stop();
-    this.setScale(1);
+    this.visual.x = 1;
+    this.visual.y = 1;
     this.squash = this.scene.tweens.add({
-      targets: this,
-      scaleY: 0.82,
-      scaleX: 1.08,
+      targets: this.visual,
+      y: 0.78,
+      x: 1.14,
       duration: 70,
       yoyo: true,
     });

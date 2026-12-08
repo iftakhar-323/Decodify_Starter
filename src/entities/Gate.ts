@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { TEX } from '@/core/textures';
+import { settings } from '@/systems/Settings';
 import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -8,7 +10,8 @@ export class Gate extends Phaser.GameObjects.Rectangle {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
   private opened = false;
-  private beams: Phaser.GameObjects.Rectangle[] = [];
+  private readonly wall: Phaser.GameObjects.TileSprite;
+  private readonly sign: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number) {
     const height = y + GAME.TILE_SIZE / 2;
@@ -22,11 +25,20 @@ export class Gate extends Phaser.GameObjects.Rectangle {
     this.setDepth(DEPTH.hazards);
     scene.groups.gates.add(this);
 
-    for (let i = 0; i < 3; i++) {
-      const beam = scene.add
-        .rectangle(x - 6 + i * 6, cy, 4, height, 0xff4d6d, 0.55 - i * 0.1)
-        .setDepth(DEPTH.hazards);
-      this.beams.push(beam);
+    this.wall = scene.add.tileSprite(x, cy, 32, height, TEX.firewall).setDepth(DEPTH.hazards);
+    this.sign = scene.add
+      .text(x, height - 78, 'FIREWALL', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#b3163a',
+        padding: { x: 5, y: 3 },
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hazards + 1);
+    if (!settings.get('reducedMotion')) {
+      scene.tweens.add({ targets: this.wall, tilePositionY: -64, duration: 2400, repeat: -1 });
     }
   }
 
@@ -37,13 +49,17 @@ export class Gate extends Phaser.GameObjects.Rectangle {
     const index = this.getData('specIndex') as number | undefined;
     if (typeof index === 'number') gameState.consume(index);
 
+    this.sign.setText('OPEN').setBackgroundColor('#12805c');
+    this.scene.tweens.killTweensOf(this.wall);
     this.scene.tweens.add({
-      targets: this.beams,
+      targets: [this.wall, this.sign],
       alpha: 0,
-      scaleX: 0.2,
-      duration: 280,
+      scaleX: 0.1,
+      duration: 420,
+      ease: 'Cubic.easeIn',
       onComplete: () => {
-        this.beams.forEach((b) => b.destroy());
+        this.wall.destroy();
+        this.sign.destroy();
         this.destroy();
       },
     });

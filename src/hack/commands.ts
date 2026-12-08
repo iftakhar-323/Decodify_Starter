@@ -1,7 +1,18 @@
 import { HACK_OPS, type HackOp } from '@/hack/types';
 
 const KEYWORDS: Record<HackOp, readonly string[]> = {
-  freeze: ['freeze', 'frozen', 'stun', 'enemy', 'enemies', 'bug', 'bugs', 'tracer', 'leak', 'leaks'],
+  freeze: [
+    'freeze',
+    'frozen',
+    'stun',
+    'enemy',
+    'enemies',
+    'bug',
+    'bugs',
+    'tracer',
+    'leak',
+    'leaks',
+  ],
   bridge: ['bridge', 'platform', 'platforms', 'floor', 'phantom', 'path', 'build'],
   open: ['open', 'gate', 'door', 'firewall', 'port', 'unlock'],
   float: ['float', 'gravity', 'moon', 'fly', 'light'],
@@ -59,15 +70,28 @@ function wordHitsOp(word: string, op: HackOp): boolean {
   return false;
 }
 
-/** Local, instant parser. Returns null when the AI (or help) should take over. */
-export function parseCommand(text: string): HackOp | null {
-  const words = text
+export function wordsOf(text: string): string[] {
+  return text
     .toLowerCase()
     .split(/[^a-z]+/)
     .filter(Boolean);
+}
 
-  if (words.length === 0) return null;
-  if (words.some((w) => NEGATIONS.has(w))) return null;
+export function hasNegation(words: string[]): boolean {
+  return words.some((w) => NEGATIONS.has(w));
+}
+
+/** True when a hack is called by name, typos included. */
+export function namesHack(words: string[]): boolean {
+  return words.some(
+    (word) => word === 'open' || FUZZY_TARGETS.some((target) => fuzzyMatch(word, target)),
+  );
+}
+
+/** Local, instant parser. Returns null when the AI (or help) should take over. */
+export function parseCommand(text: string): HackOp | null {
+  const words = wordsOf(text);
+  if (words.length === 0 || hasNegation(words)) return null;
 
   const hits = HACK_OPS.filter((op) => words.some((word) => wordHitsOp(word, op)));
   return hits.length === 1 ? hits[0]! : null;

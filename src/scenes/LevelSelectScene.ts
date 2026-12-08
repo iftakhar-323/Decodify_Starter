@@ -31,7 +31,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     this.selected = 0;
 
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('circuit');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
@@ -138,19 +138,19 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
-    const timeHint =
-      best?.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
+    const timeHint = best?.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
     const stats = this.add
       .text(
         0,
         28,
         best ? `best  ${best.coins} coins  ·  ${best.score} pts${timeHint}` : 'not played yet',
         {
-        fontFamily: GAME.MONO,
-        fontSize: '11px',
-        color: '#b9c9dd',
-        align: 'center',
-      })
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          color: '#b9c9dd',
+          align: 'center',
+        },
+      )
       .setOrigin(0.5);
 
     const badge = this.add

@@ -43,6 +43,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     tileTop: '#1fb89a',
     tileLight: '#3df5d0',
     tileBody: '#12343b',
+    digital: true,
   },
   core: {
     sky: 0x1a0710,
@@ -53,6 +54,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     tileTop: '#d43a58',
     tileLight: '#ff7a92',
     tileBody: '#3a1220',
+    digital: true,
   },
 };
 

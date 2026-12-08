@@ -71,7 +71,10 @@ export class Tracer extends Phaser.Physics.Arcade.Sprite {
 
   private leaveGhost(): void {
     if (Math.random() > 0.2) return;
-    const ghost = this.scene.add.image(this.x, this.y, TEX.tracer, 0).setAlpha(0.35).setTint(0xb794f6);
+    const ghost = this.scene.add
+      .image(this.x, this.y, TEX.tracer, 0)
+      .setAlpha(0.35)
+      .setTint(0xb794f6);
     this.ghosts.push(ghost);
     this.scene.tweens.add({
       targets: ghost,

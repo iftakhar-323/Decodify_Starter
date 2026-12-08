@@ -27,8 +27,9 @@ test('run open next to a gate disables its body', async ({ page }) => {
   await bootToLevel(page);
 
   const outcome = await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     const height = scene.player.y + 16;
     const rect = scene.add.rectangle(scene.player.x + 48, height / 2, 20, height, 0xff0000, 0.5);
     scene.physics.add.existing(rect, true);
@@ -59,8 +60,9 @@ test('run open with no gate returns no-target and keeps RAM', async ({ page }) =
   await bootToLevel(page);
 
   const outcome = await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     scene.groups.gates.clear(true, true);
     const res = scene.hack.run('open');
     return { res, ram: scene.hack.system.ram };
@@ -76,8 +78,9 @@ test('run bridge lets the player stand on a phantom then fall', async ({ page })
   await bootToLevel(page);
 
   const cycle = await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     const x = 200;
     const y = 120;
     const phantom = scene.add.rectangle(x, y, 96, 12, 0x7ef2d0, 0.3);
@@ -129,8 +132,9 @@ test('run disarm: standing on spikes does not kill', async ({ page }) => {
   await bootToLevel(page);
 
   await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     const spike = scene.groups.hazards.getChildren()[0];
     scene.hack.run('disarm');
     scene.player.body.reset(spike.x, spike.y - 10);
@@ -138,8 +142,9 @@ test('run disarm: standing on spikes does not kill', async ({ page }) => {
 
   await page.waitForTimeout(400);
   const stillAlive = await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     return !scene.player.dead && !scene.dying;
   });
 
@@ -152,8 +157,9 @@ test('run float sets world gravity to 855', async ({ page }) => {
   await bootToLevel(page);
 
   const gravity = await page.evaluate((expectedBase) => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     scene.hack.run('float');
     scene.physics.world.gravity.y = expectedBase * scene.hack.gravityScale;
     return scene.physics.world.gravity.y as number;

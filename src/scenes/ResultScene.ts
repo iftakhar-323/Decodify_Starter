@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { aiDebrief } from '@/ai/interpret';
+import { authoredDebrief } from '@/hack/debrief';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel, WORLDS } from '@/levels/worlds';
@@ -28,8 +30,7 @@ export class ResultScene extends Phaser.Scene {
     const hacks = data.hacks ?? 0;
     const totalCoins = data.totalCoins ?? 0;
     const grade = complete ? gradeRun({ deaths, coins: data.coins, totalCoins }) : null;
-    const timeLabel =
-      data.timeMs !== undefined ? formatRunTime(data.timeMs) : formatRunTime(0);
+    const timeLabel = data.timeMs !== undefined ? formatRunTime(data.timeMs) : formatRunTime(0);
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
@@ -91,8 +92,7 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     if (complete && best) {
-      const bestTime =
-        best.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
+      const bestTime = best.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
       this.add
         .text(
           GAME.WIDTH / 2,
@@ -108,7 +108,24 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
+    const debrief = this.add
+      .text(GAME.WIDTH / 2, complete ? 358 : 270, `ROOT: ${authoredDebrief(data)}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        color: '#7ef2d0',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    // The authored line is already on screen. Swap it only if AI answers in time.
+    if (!(complete && data.levelId === '2-3')) {
+      void aiDebrief(data, level?.name ?? data.levelId).then((line) => {
+        if (line && debrief.active) debrief.setText(`ROOT: ${line}`);
+      });
+    }
+
     if (complete && data.levelId === '2-3') {
+      debrief.setVisible(false);
       const readAll = WORLDS.every((w) => w.levels.every((l) => save.hasFragment(l.id)));
       const ending = readAll
         ? 'ROOT: You read my source. Nobody reads the source.'
@@ -148,9 +165,15 @@ export class ResultScene extends Phaser.Scene {
         primary: true,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, buttonY + 50, complete ? 'Retry this level' : 'Level select', {
-        onClick: () => (complete ? this.retry() : this.toSelect()),
-      });
+      new Button(
+        this,
+        GAME.WIDTH / 2,
+        buttonY + 50,
+        complete ? 'Retry this level' : 'Level select',
+        {
+          onClick: () => (complete ? this.retry() : this.toSelect()),
+        },
+      );
     }
 
     this.add

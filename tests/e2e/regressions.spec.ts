@@ -11,8 +11,13 @@ function collectErrors(page: Page): string[] {
 
 async function activeScenes(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScenes: (active: boolean) => Array<{ scene: { key: string } }> } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: {
+          scene: { getScenes: (active: boolean) => Array<{ scene: { key: string } }> };
+        };
+      }
+    ).__DECODIFY__;
     return (game?.scene.getScenes(true) ?? []).map((scene) => scene.scene.key);
   });
 }
@@ -51,7 +56,9 @@ test('U then Right+Enter starts 1-2', async ({ page }) => {
   await page.waitForTimeout(500);
 
   const cardCount = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { cards?: unknown[] } } } }).__DECODIFY__;
+    const game = (
+      window as { __DECODIFY__?: { scene: { getScene: (key: string) => { cards?: unknown[] } } } }
+    ).__DECODIFY__;
     return game?.scene.getScene('LevelSelect')?.cards?.length ?? -1;
   });
   expect(cardCount).toBe(5);
@@ -62,8 +69,11 @@ test('U then Right+Enter starts 1-2', async ({ page }) => {
   await page.waitForTimeout(700);
 
   const levelId = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { levelDef?: { id: string } } } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: { scene: { getScene: (key: string) => { levelDef?: { id: string } } } };
+      }
+    ).__DECODIFY__;
     return game?.scene.getScene('Game')?.levelDef?.id ?? null;
   });
   expect(levelId).toBe('1-2');
@@ -81,8 +91,11 @@ test('Level Select stays correct after three visits', async ({ page }) => {
     expect(await activeScenes(page)).toContain('LevelSelect');
     counts.push(
       await page.evaluate(() => {
-        const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { cards?: unknown[] } } } })
-          .__DECODIFY__;
+        const game = (
+          window as {
+            __DECODIFY__?: { scene: { getScene: (key: string) => { cards?: unknown[] } } };
+          }
+        ).__DECODIFY__;
         return game?.scene.getScene('LevelSelect')?.cards?.length ?? -1;
       }),
     );
@@ -108,8 +121,11 @@ test('D then Z starts the second level after U', async ({ page }) => {
   await page.waitForTimeout(700);
 
   const levelId = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { levelDef?: { id: string } } } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: { scene: { getScene: (key: string) => { levelDef?: { id: string } } } };
+      }
+    ).__DECODIFY__;
     return game?.scene.getScene('Game')?.levelDef?.id ?? null;
   });
   expect(levelId).toBe('1-2');
@@ -121,13 +137,25 @@ test('spring launches without holding jump', async ({ page }) => {
   await bootToLevel(page);
 
   const rise = await page.evaluate(async () => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => {
-      player: {
-        body: { reset: (x: number, y: number) => void; setVelocityY: (v: number) => void };
-        y: number;
-      };
-      groups: { springs: { getChildren: () => Array<{ x: number; y: number }> } };
-    } } } }).__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: {
+          scene: {
+            getScene: (key: string) => {
+              player: {
+                body: {
+                  reset: (x: number, y: number) => void;
+                  setVelocityY: (v: number) => void;
+                  velocity: { y: number };
+                };
+                y: number;
+              };
+              groups: { springs: { getChildren: () => Array<{ x: number; y: number }> } };
+            };
+          };
+        };
+      }
+    ).__DECODIFY__;
     const scene = game!.scene.getScene('Game');
     const spring = scene.groups.springs.getChildren()[0];
     const startY = spring.y - 40;
@@ -135,10 +163,15 @@ test('spring launches without holding jump', async ({ page }) => {
     scene.player.body.setVelocityY(120);
     const peak = { y: startY };
     await new Promise<void>((resolve) => {
+      // Watch until the hero falls again, not for a fixed time: a busy machine
+      // runs the game slower than the wall clock.
       const start = performance.now();
+      let launched = false;
       const tick = () => {
         peak.y = Math.min(peak.y, scene.player.y);
-        if (performance.now() - start > 1200) resolve();
+        const vy = scene.player.body.velocity.y;
+        if (vy < -100) launched = true;
+        if ((launched && vy > 0) || performance.now() - start > 10_000) resolve();
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -156,10 +189,18 @@ test('Down drops through a one-way platform', async ({ page }) => {
 
   // Place above the 1-1 platform (tile 28, row 12), wait to land, then hold Down
   await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => {
-      player: { body: { reset: (x: number, y: number) => void } };
-      level: { tileToWorld: (x: number, y: number) => { x: number; y: number } };
-    } } } }).__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: {
+          scene: {
+            getScene: (key: string) => {
+              player: { body: { reset: (x: number, y: number) => void } };
+              level: { tileToWorld: (x: number, y: number) => { x: number; y: number } };
+            };
+          };
+        };
+      }
+    ).__DECODIFY__;
     const scene = game!.scene.getScene('Game');
     const pos = scene.level.tileToWorld(28, 12);
     scene.player.body.reset(pos.x, pos.y - 48);
@@ -167,8 +208,11 @@ test('Down drops through a one-way platform', async ({ page }) => {
 
   await page.waitForTimeout(500);
   const beforeY = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { player: { y: number } } } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: { scene: { getScene: (key: string) => { player: { y: number } } } };
+      }
+    ).__DECODIFY__;
     return game!.scene.getScene('Game').player.y;
   });
 
@@ -177,8 +221,11 @@ test('Down drops through a one-way platform', async ({ page }) => {
   await page.keyboard.up('ArrowDown');
 
   const afterY = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScene: (key: string) => { player: { y: number } } } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: { scene: { getScene: (key: string) => { player: { y: number } } } };
+      }
+    ).__DECODIFY__;
     return game!.scene.getScene('Game').player.y;
   });
 
@@ -198,7 +245,9 @@ test('R does not farm coins', async ({ page }) => {
             scene: {
               getScene: (key: string) => {
                 player: { body: { reset: (x: number, y: number) => void } };
-                groups: { coins: { getChildren: () => Array<{ x: number; y: number; active: boolean }> } };
+                groups: {
+                  coins: { getChildren: () => Array<{ x: number; y: number; active: boolean }> };
+                };
               };
             };
           };
@@ -240,7 +289,9 @@ test('R during the final death does not revive', async ({ page }) => {
     await page.evaluate(() => {
       const scene = (
         window as {
-          __DECODIFY__: { scene: { getScene: (key: string) => { killPlayer: (cause: string) => void } } };
+          __DECODIFY__: {
+            scene: { getScene: (key: string) => { killPlayer: (cause: string) => void } };
+          };
         }
       ).__DECODIFY__.scene.getScene('Game');
       scene.killPlayer('pit');
@@ -251,9 +302,9 @@ test('R during the final death does not revive', async ({ page }) => {
   await page.keyboard.press('r');
   await page.waitForFunction(
     () =>
-      (window as { __DECODIFY__?: { scene: { isActive: (k: string) => boolean } } }).__DECODIFY__?.scene.isActive(
-        'Result',
-      ),
+      (
+        window as { __DECODIFY__?: { scene: { isActive: (k: string) => boolean } } }
+      ).__DECODIFY__?.scene.isActive('Result'),
     null,
     { timeout: 5000 },
   );

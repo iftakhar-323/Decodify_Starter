@@ -23,8 +23,11 @@ async function bootToLevel(page: Page): Promise<void> {
 
 async function activeScenes(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: { scene: { getScenes: (a: boolean) => Array<{ scene: { key: string } }> } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__?: { scene: { getScenes: (a: boolean) => Array<{ scene: { key: string } }> } };
+      }
+    ).__DECODIFY__;
     return (game?.scene.getScenes(true) ?? []).map((s) => s.scene.key);
   });
 }
@@ -39,9 +42,9 @@ test('E opens terminal without typing e, and pauses Game', async ({ page }) => {
   const scenes = await activeScenes(page);
   expect(scenes).toContain('Terminal');
   const paused = await page.evaluate(() =>
-    (window as { __DECODIFY__: { scene: { isPaused: (k: string) => boolean } } }).__DECODIFY__.scene.isPaused(
-      'Game',
-    ),
+    (
+      window as { __DECODIFY__: { scene: { isPaused: (k: string) => boolean } } }
+    ).__DECODIFY__.scene.isPaused('Game'),
   );
   expect(paused).toBe(true);
 
@@ -79,8 +82,17 @@ test('build a floor Enter runs bridge and closes terminal', async ({ page }) => 
   await page.waitForTimeout(300);
 
   const state = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__: { scene: { isActive: (k: string) => boolean; isPaused: (k: string) => boolean; getScene: (k: string) => any } } })
-      .__DECODIFY__;
+    const game = (
+      window as {
+        __DECODIFY__: {
+          scene: {
+            isActive: (k: string) => boolean;
+            isPaused: (k: string) => boolean;
+            getScene: (k: string) => any;
+          };
+        };
+      }
+    ).__DECODIFY__;
     return {
       terminal: game.scene.isActive('Terminal'),
       gamePaused: game.scene.isPaused('Game'),
@@ -103,8 +115,9 @@ test('live preview highlights BRIDGE while typing', async ({ page }) => {
   await page.waitForTimeout(100);
 
   const highlighted = await page.evaluate(() => {
-    const term = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Terminal');
+    const term = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Terminal');
     return term?.previewOp ?? null;
   });
   expect(highlighted).toBe('bridge');
@@ -120,7 +133,8 @@ test('E then 1 activates freeze', async ({ page }) => {
   await page.waitForTimeout(300);
 
   const freeze = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__;
+    const game = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } })
+      .__DECODIFY__;
     return game.scene.getScene('Game').hack.system.isActive('freeze');
   });
   expect(freeze).toBe(true);
@@ -140,8 +154,9 @@ test('releasing movement while terminal open does not stick', async ({ page }) =
   await page.waitForTimeout(500);
 
   const vx = await page.evaluate(() => {
-    const scene = (window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }).__DECODIFY__
-      .scene.getScene('Game');
+    const scene = (
+      window as { __DECODIFY__: { scene: { getScene: (k: string) => any } } }
+    ).__DECODIFY__.scene.getScene('Game');
     return scene.player.body.velocity.x as number;
   });
   expect(Math.abs(vx)).toBeLessThan(1);

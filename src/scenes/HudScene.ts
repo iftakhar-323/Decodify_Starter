@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
-import { HACK_DURATION } from '@/hack/HackSystem';
+import { HACK_DURATION, PATCH_DURATION, type HackSystem } from '@/hack/HackSystem';
+import { PATCH_INFO } from '@/hack/program';
 import { HACK_INFO } from '@/hack/commands';
 import type { HackFailure, TimedHackOp } from '@/hack/types';
 import { getLevel } from '@/levels/worlds';
@@ -23,12 +24,22 @@ export class HudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private ramText!: Phaser.GameObjects.Text;
-  private hackBars = new Map<TimedHackOp, { bg: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>();
+  private hackBars = new Map<
+    TimedHackOp,
+    {
+      bg: Phaser.GameObjects.Rectangle;
+      fill: Phaser.GameObjects.Rectangle;
+      label: Phaser.GameObjects.Text;
+    }
+  >();
   private toast!: Phaser.GameObjects.Text;
   private toastHide?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private patchText!: Phaser.GameObjects.Text;
+  private patchFill!: Phaser.GameObjects.Rectangle;
+  private patchLabel = '';
   private ram = 3;
   private ramMax = 3;
 
@@ -36,7 +47,7 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  create(data: { levelId?: string; intro?: boolean }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
@@ -103,6 +114,18 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
+    this.hackBars.clear();
+    this.patchLabel = '';
+    this.patchText = this.add
+      .text(GAME.WIDTH - 125, 64, '', { fontFamily: GAME.MONO, fontSize: '10px', color: '#ffe9a8' })
+      .setOrigin(1, 0.5)
+      .setDepth(DEPTH.hud);
+    this.patchFill = this.add
+      .rectangle(GAME.WIDTH - 120, 64, 90, 10, 0xffd166, 0.9)
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+
     this.refreshStats();
     this.refreshRam();
 
@@ -119,12 +142,17 @@ export class HudScene extends Phaser.Scene {
       bus.on('hack:run', ({ op }) => {
         if (op !== 'open') this.ensureHackBar(op);
       }),
+      bus.on('patch:changed', ({ patch }) => {
+        this.patchLabel = patch ? PATCH_INFO[patch].label : '';
+      }),
       bus.on('hack:ended', ({ op }) => this.clearHackBar(op)),
       bus.on('hack:failed', ({ reason }) => this.showToast(FAIL_TOAST[reason])),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
+    if (data.intro && level) this.showIntro(level.id, level.name);
+    // After a respawn the player has read the level hint already.
+    if (level?.hint && data.intro) {
+      this.time.delayedCall(1100, () => this.showToast(level.hint ?? ''));
     }
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
@@ -142,10 +170,16 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private updatePatchBar(remaining: number, slot: number): void {
+    const label = remaining > 0 ? this.patchLabel : '';
+    const y = 64 + slot * 18;
+    this.patchText.setText(label).setY(y);
+    this.patchFill.setY(y).setVisible(label !== '');
+    this.patchFill.width = 90 * (remaining / PATCH_DURATION);
+  }
+
   override update(): void {
-    const game = this.scene.get(SCENES.GAME) as
-      | { hack?: { system: { remaining: (op: TimedHackOp) => number; isActive: (op: TimedHackOp) => boolean } } }
-      | undefined;
+    const game = this.scene.get(SCENES.GAME) as { hack?: { system: HackSystem } } | undefined;
     if (!game?.hack) return;
     let index = 0;
     for (const op of Object.keys(HACK_DURATION) as TimedHackOp[]) {
@@ -159,8 +193,13 @@ export class HudScene extends Phaser.Scene {
       const remaining = game.hack.system.remaining(op);
       const ratio = Math.max(0, remaining / HACK_DURATION[op]);
       bar.fill.width = 90 * ratio;
+      const y = 64 + index * 18;
+      bar.bg.setY(y);
+      bar.fill.setY(y);
+      bar.label.setY(y);
       index += 1;
     }
+    this.updatePatchBar(game.hack.system.patchRemaining, index);
   }
 
   private ensureHackBar(op: TimedHackOp, slot = this.hackBars.size): void {
@@ -195,6 +234,45 @@ export class HudScene extends Phaser.Scene {
     bar.fill.destroy();
     bar.label.destroy();
     this.hackBars.delete(op);
+  }
+
+  /** A short boot message. It never blocks input. */
+  private showIntro(id: string, name: string): void {
+    const card = this.add
+      .text(GAME.WIDTH / 2 - 170, 150, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '20px',
+        color: '#7ef2d0',
+        backgroundColor: '#0b1220dd',
+        padding: { x: 16, y: 12 },
+        lineSpacing: 6,
+      })
+      .setDepth(DEPTH.hud);
+    const line = `> load ${id} "${name}"`;
+    const step = Math.ceil(line.length / 12);
+    let shown = 0;
+    // The fade starts only once typing is done, so a slow frame can never
+    // leave the timer writing to a destroyed card.
+    const typing = this.time.addEvent({
+      delay: 40,
+      loop: true,
+      callback: () => {
+        shown = Math.min(line.length, shown + step);
+        if (shown < line.length) {
+          card.setText(`${line.slice(0, shown)}_`);
+          return;
+        }
+        typing.remove();
+        card.setText(`${line}\n> ok`);
+        this.tweens.add({
+          targets: card,
+          alpha: 0,
+          delay: 500,
+          duration: 250,
+          onComplete: () => card.destroy(),
+        });
+      },
+    });
   }
 
   private refreshStats(): void {

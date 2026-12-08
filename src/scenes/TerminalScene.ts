@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { isAiConfigured } from '@/ai/client';
-import { HACK_INFO, parseCommand } from '@/hack/commands';
-import { HACK_OPS, type HackOp } from '@/hack/types';
+import { HACK_INFO } from '@/hack/commands';
+import { PATCH_INFO, parseProgram, stepHelp } from '@/hack/program';
+import { HACK_OPS, PATCHES, isPatch, type HackOp, type HackStep } from '@/hack/types';
 import { input } from '@/systems/InputManager';
 
 /**
@@ -16,8 +17,7 @@ export class TerminalScene extends Phaser.Scene {
   private domInput: HTMLInputElement | null = null;
   private helpText!: Phaser.GameObjects.Text;
   private ramText!: Phaser.GameObjects.Text;
-  private buttons = new Map<HackOp, Phaser.GameObjects.Rectangle>();
-  private buttonLabels = new Map<HackOp, Phaser.GameObjects.Text>();
+  private buttons = new Map<HackStep, Phaser.GameObjects.Rectangle>();
   private ram = 3;
   private ramMax = 3;
   private unsubscribers: Array<() => void> = [];
@@ -39,9 +39,9 @@ export class TerminalScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 1)
       .setInteractive();
 
-    const panelY = GAME.HEIGHT - 150;
+    const panelY = GAME.HEIGHT - 184;
     this.add
-      .rectangle(GAME.WIDTH / 2, panelY + 66, 860, 142, 0x0b1220, 0.94)
+      .rectangle(GAME.WIDTH / 2, panelY + 82, 860, 176, 0x0b1220, 0.94)
       .setStrokeStyle(2, 0x7ef2d0, 0.45)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay);
@@ -83,7 +83,7 @@ export class TerminalScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(DEPTH.overlay)
         .setInteractive({ useHandCursor: true });
-      const label = this.add
+      this.add
         .text(x + 54, panelY + 78, `${info.key} ${info.label}`, {
           fontFamily: GAME.MONO,
           fontSize: '11px',
@@ -94,12 +94,34 @@ export class TerminalScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
       btn.on('pointerdown', () => this.commitOp(op));
       this.buttons.set(op, btn);
-      this.buttonLabels.set(op, label);
       x += 118;
     }
 
+    x = 70;
+    for (const patch of PATCHES) {
+      const info = PATCH_INFO[patch];
+      const btn = this.add
+        .rectangle(x + 78, panelY + 112, 156, 24, 0x2a2412, 0.95)
+        .setStrokeStyle(2, 0xffd166, 0.25)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.overlay)
+        .setInteractive({ useHandCursor: true });
+      this.add
+        .text(x + 78, panelY + 112, info.example, {
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          color: '#ffe9a8',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.overlay);
+      btn.on('pointerdown', () => this.submitText(info.example));
+      this.buttons.set(patch, btn);
+      x += 165;
+    }
+
     this.ramText = this.add
-      .text(70, panelY + 108, '', {
+      .text(70, panelY + 142, '', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#7ef2d0',
@@ -108,7 +130,7 @@ export class TerminalScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.helpText = this.add
-      .text(280, panelY + 108, 'Type what you want, or press 1-5', {
+      .text(280, panelY + 142, 'Press 1-5, or type what you want. Join two with "and".', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         color: '#c9d6e8',
@@ -118,7 +140,7 @@ export class TerminalScene extends Phaser.Scene {
 
     this.mountInput();
     this.refreshRam();
-    this.highlight(null);
+    this.highlight([]);
 
     this.unsubscribers.push(
       bus.on('ram:changed', ({ ram, max }) => {
@@ -183,7 +205,7 @@ export class TerminalScene extends Phaser.Scene {
     const rect = canvas.getBoundingClientRect();
     const scaleX = rect.width / GAME.WIDTH;
     const scaleY = rect.height / GAME.HEIGHT;
-    const panelY = GAME.HEIGHT - 150;
+    const panelY = GAME.HEIGHT - 184;
     this.domInput.style.left = `${rect.left + 92 * scaleX}px`;
     this.domInput.style.top = `${rect.top + (panelY + 32) * scaleY}px`;
     this.domInput.style.width = `${700 * scaleX}px`;
@@ -193,23 +215,25 @@ export class TerminalScene extends Phaser.Scene {
 
   private onInputChanged(): void {
     const text = this.domInput?.value ?? '';
-    const op = parseCommand(text);
-    this.previewOp = op;
-    this.highlight(op);
-    if (op) {
-      this.helpText.setText(HACK_INFO[op].help);
+    const steps = parseProgram(text);
+    const first = steps?.[0];
+    this.previewOp = first && !isPatch(first) ? first : null;
+    this.highlight(steps ?? []);
+    if (steps) {
+      this.helpText.setText(`${steps.map(stepHelp).join('  +  ')}   (${steps.length} RAM)`);
     } else if (text.trim().length > 0) {
       this.helpText.setText(isAiConfigured() ? 'ENTER: ask ROOT' : 'Try one of these');
     } else {
-      this.helpText.setText('Type what you want, or press 1-5');
+      this.helpText.setText('Press 1-5, or type what you want. Join two with "and".');
     }
   }
 
-  private highlight(op: HackOp | null): void {
+  private highlight(steps: readonly HackStep[]): void {
     for (const [key, btn] of this.buttons) {
-      const active = key === op;
+      const active = steps.includes(key);
+      const idle = isPatch(key) ? 0x2a2412 : 0x16202e;
       btn.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.25);
-      btn.setFillStyle(active ? 0x1f2d40 : 0x16202e, 0.95);
+      btn.setFillStyle(active ? 0x3a4a60 : idle, 0.95);
     }
   }
 
@@ -219,8 +243,7 @@ export class TerminalScene extends Phaser.Scene {
     this.ramText.setText(`RAM ${filled}${empty}`);
   }
 
-  private submitText(): void {
-    const text = this.domInput?.value ?? '';
+  private submitText(text = this.domInput?.value ?? ''): void {
     this.resumeThen(() => bus.emit('hack:submit', { text }));
   }
 

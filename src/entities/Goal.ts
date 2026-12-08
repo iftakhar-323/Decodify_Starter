@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { addGlow } from '@/core/glow';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -17,6 +18,7 @@ export class Goal extends Phaser.Physics.Arcade.Image {
     this.setDepth(DEPTH.items);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
+    addGlow(this, 0xffd166, 130, 0.35);
 
     scene.tweens.add({
       targets: this,

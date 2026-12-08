@@ -59,8 +59,8 @@ class SynthEngine {
     try {
       const Ctx =
         typeof window !== 'undefined'
-          ? window.AudioContext ??
-            (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          ? (window.AudioContext ??
+            (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
           : undefined;
       if (!Ctx) return;
       this.ctx = new Ctx();
@@ -84,7 +84,7 @@ class SynthEngine {
     const ctx = this.ensureCtx();
     if (!ctx) return;
 
-  const now = ctx.currentTime;
+    const now = ctx.currentTime;
     const env = ctx.createGain();
     env.connect(ctx.destination);
     env.gain.setValueAtTime(0.0001, now);
@@ -92,7 +92,8 @@ class SynthEngine {
     const osc = ctx.createOscillator();
     osc.connect(env);
 
-    const end = now + 0.18;
+    // The victory jingle has three notes, so it needs a longer envelope.
+    const end = now + (name === 'win' ? 0.45 : 0.18);
     env.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
@@ -146,9 +147,7 @@ class SynthEngine {
         osc.frequency.setValueAtTime(523, now);
         osc.frequency.setValueAtTime(784, now + 0.1);
         osc.frequency.setValueAtTime(1046, now + 0.2);
-        osc.start(now);
-        osc.stop(now + 0.34);
-        return;
+        break;
       }
     }
 

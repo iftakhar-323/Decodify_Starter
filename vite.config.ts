@@ -27,7 +27,13 @@ export default defineConfig(({ mode }) => {
           configure: (proxy) => {
             proxy.on('proxyReq', (proxyReq) => {
               const key = env.AI_API_KEY;
-              if (key) proxyReq.setHeader('Authorization', `Bearer ${key}`);
+              if (!key) return;
+              if (env.VITE_AI_FORMAT === 'anthropic') {
+                proxyReq.removeHeader('authorization');
+                proxyReq.setHeader('x-api-key', key);
+              } else {
+                proxyReq.setHeader('Authorization', `Bearer ${key}`);
+              }
             });
           },
         },

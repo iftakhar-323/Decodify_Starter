@@ -1,4 +1,4 @@
-import type { HackOp, HackResult, TimedHackOp } from '@/hack/types';
+import type { HackOp, HackResult, HackStep, PatchId, TimedHackOp } from '@/hack/types';
 
 export const RAM_MAX = 3;
 export const RAM_REGEN_MS = 4000;
@@ -10,13 +10,39 @@ export const HACK_DURATION: Record<TimedHackOp, number> = {
   disarm: 6000,
 };
 
+export const PATCH_DURATION = 6000;
+
 export class HackSystem {
+  private activePatch: { id: PatchId; left: number } | null = null;
   private _ram = RAM_MAX;
   private regenAcc = 0;
   private timers: Partial<Record<TimedHackOp, number>> = {};
 
   get ram(): number {
     return this._ram;
+  }
+
+  get patch(): PatchId | null {
+    return this.activePatch?.id ?? null;
+  }
+
+  get patchRemaining(): number {
+    return this.activePatch?.left ?? 0;
+  }
+
+  /** Check a whole program first, so it never runs halfway. */
+  canRun(steps: readonly HackStep[], hasGate: boolean): HackResult {
+    if (steps.includes('open') && !hasGate) return { ok: false, reason: 'no-target' };
+    if (this._ram < steps.length) return { ok: false, reason: 'ram' };
+    return { ok: true };
+  }
+
+  /** Start a patch. It replaces the current one. */
+  applyPatch(id: PatchId): HackResult {
+    if (this._ram < 1) return { ok: false, reason: 'ram' };
+    this._ram -= 1;
+    this.activePatch = { id, left: PATCH_DURATION };
+    return { ok: true };
   }
 
   execute(op: HackOp, hasTarget: boolean): HackResult {
@@ -50,6 +76,11 @@ export class HackSystem {
         this._ram += 1;
       }
       if (this._ram >= RAM_MAX) this.regenAcc = 0;
+    }
+
+    if (this.activePatch) {
+      this.activePatch.left -= deltaMs;
+      if (this.activePatch.left <= 0) this.activePatch = null;
     }
 
     const ended: TimedHackOp[] = [];
