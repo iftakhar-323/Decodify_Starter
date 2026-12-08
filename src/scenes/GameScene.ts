@@ -17,10 +17,13 @@ import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { keyBindings } from '@/systems/KeyBindings';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { settings } from '@/systems/Settings';
 import type { Fragment } from '@/entities/Fragment';
+import { UI, isTouch } from '@/ui/theme';
+import { gradeRun } from '@/utils/grade';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { RamChip } from '@/entities/RamChip';
@@ -45,6 +48,10 @@ export interface WorldGroups {
   fragments: Phaser.Physics.Arcade.Group;
 }
 
+const RESPAWN_MS = 420;
+const LOOK_AHEAD = 90;
+const TOUCH_FOOTER = 110;
+
 interface GameSceneData {
   levelId?: string;
   respawn?: boolean;
@@ -65,6 +72,11 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   levelDef!: LevelDef;
 
+  /** Why BIT last crashed. Shown after the quick respawn. */
+  private crashNote = '';
+  private gameTime = 0;
+  /** Enemies defeated since BIT last stood on the ground. */
+  private combo = 0;
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
@@ -76,6 +88,22 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super(SCENES.GAME);
+  }
+
+  /**
+   * Run the whole scene on its own clock so "Game speed" slows physics, timers
+   * and enemies together. Wrapped once, because the scene object is reused.
+   */
+  init(): void {
+    if (this.gameTime > 0) return;
+    this.gameTime = this.game.loop.time;
+    const step = this.sys.step.bind(this.sys);
+    this.sys.step = (_time, delta) => {
+      const scale = settings.level('speed') / 100;
+      this.gameTime += delta * scale;
+      this.tweens.timeScale = scale;
+      step(this.gameTime, delta * scale);
+    };
   }
 
   create(data: GameSceneData): void {
@@ -90,6 +118,7 @@ export class GameScene extends Phaser.Scene {
     synth.setTheme(def.theme);
     this.finished = false;
     this.dying = false;
+    this.combo = 0;
     this.platformPrev.clear();
 
     if (gameState.currentLevelId !== def.id) {
@@ -136,7 +165,11 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id, intro: !data.respawn });
+    this.scene.launch(SCENES.HUD, {
+      levelId: def.id,
+      intro: !data.respawn,
+      note: data.respawn ? this.crashNote : '',
+    });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -192,6 +225,8 @@ export class GameScene extends Phaser.Scene {
     this.hack?.tickPhantoms(time);
     this.player.update(time, delta);
     this.carryRiders();
+    this.leanCamera(delta);
+    if (this.player.body.blocked.down) this.combo = 0;
     this.player.syncHackTint(this.hack.hasActiveHack());
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('pit');
@@ -201,10 +236,25 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
+    const height = Math.max(this.level.heightPx, GAME.HEIGHT);
+    // On phones, show extra ground so the buttons never cover BIT.
+    const footer = isTouch() ? TOUCH_FOOTER : 0;
+    if (footer > 0) {
+      this.add.rectangle(0, height, this.level.widthPx, footer, UI.ink).setOrigin(0);
+    }
+    cam.setBounds(0, 0, this.level.widthPx, height + footer);
     cam.startFollow(this.player, true, 0.14, 0.14);
-    cam.setDeadzone(150, 90);
+    cam.setDeadzone(60, footer > 0 ? 20 : 110);
     cam.fadeIn(220, 0, 0, 0);
+  }
+
+  /** Lean the view towards where BIT is heading, so danger shows up earlier. */
+  private leanCamera(delta: number): void {
+    const { body } = this.player;
+    if (Math.abs(body.velocity.x) < 60) return;
+    const target = -Math.sign(body.velocity.x) * LOOK_AHEAD;
+    const offset = this.cameras.main.followOffset;
+    offset.x += (target - offset.x) * Math.min(1, delta / 450);
   }
 
   private setupCollisions(): void {
@@ -245,7 +295,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer('spike');
+      if (!settings.get('invincible')) this.killPlayer('spike');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -282,7 +332,8 @@ export class GameScene extends Phaser.Scene {
       if (this.finished || this.dying) return;
       this.scene.restart({ levelId: this.levelDef.id, respawn: false });
     });
-    this.input.keyboard?.on('keydown-E', (event: KeyboardEvent) => {
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (event.code !== keyBindings.key('hack')) return;
       event.preventDefault();
       this.openTerminal();
     });
@@ -321,6 +372,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleTracer(tracer: Tracer): void {
     if (this.dying || this.finished || tracer.isFrozen) return;
+    if (settings.get('invincible')) return;
     if (!this.player.hurt(tracer.x, this.time.now)) return;
     tracer.onHitPlayer();
     this.burst(this.player.x, this.player.y, 0xb794f6, 5);
@@ -353,7 +405,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (enemy.isFrozen) return;
+    if (enemy.isFrozen || settings.get('invincible')) return;
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
@@ -370,12 +422,17 @@ export class GameScene extends Phaser.Scene {
   private rewardDefeat(enemy: Enemy): void {
     const index = enemy.getData('specIndex') as number | undefined;
     if (typeof index === 'number') gameState.consume(index);
-    const points = enemy.points * enemy.pointScale;
+    this.combo += 1;
+    const points = enemy.points * enemy.pointScale * this.combo;
     gameState.addScore(points);
     this.hack.refundRam();
     bus.emit('sfx', { name: 'stomp' });
     this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-    this.floatText(enemy.x, enemy.y - 20, `+${points}  +1 RAM`);
+    this.floatText(
+      enemy.x,
+      enemy.y - 20,
+      `${this.combo > 1 ? `COMBO x${this.combo}  ` : ''}+${points}  +1 RAM`,
+    );
     this.safeShake(70, 0.0035);
     this.applyHitstop(60);
   }
@@ -414,13 +471,14 @@ export class GameScene extends Phaser.Scene {
         : cause === 'spike'
           ? 'Segmentation fault: pointy'
           : `Process BIT killed by ${enemyName}`;
+    this.crashNote = crash;
     bus.emit('toast', { text: crash });
 
     bus.emit('sfx', { name: 'hurt' });
     this.player.kill();
     this.safeShake(140, 0.009);
 
-    this.time.delayedCall(780, () => {
+    this.time.delayedCall(alive ? RESPAWN_MS : 780, () => {
       if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
       else this.gameOver();
     });
@@ -439,6 +497,11 @@ export class GameScene extends Phaser.Scene {
     this.player.body.enable = false;
 
     save.recordBest(this.levelDef.id, {
+      grade: gradeRun({
+        deaths: gameState.deaths,
+        coins: gameState.levelCoins,
+        totalCoins: this.totalCoins(),
+      }),
       coins: gameState.levelCoins,
       score: gameState.score,
       timeMs: gameState.timeMs,
@@ -474,8 +537,6 @@ export class GameScene extends Phaser.Scene {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
 
-    const totalCoins = (this.levelDef.objects ?? []).filter((o) => o.type === 'coin').length;
-
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
@@ -485,11 +546,15 @@ export class GameScene extends Phaser.Scene {
       deaths: gameState.deaths,
       hacks: gameState.hacks,
       timeMs: gameState.timeMs,
-      totalCoins,
+      totalCoins: this.totalCoins(),
     };
 
     this.scene.stop(SCENES.HUD);
     this.scene.start(SCENES.RESULT, result);
+  }
+
+  private totalCoins(): number {
+    return (this.levelDef.objects ?? []).filter((o) => o.type === 'coin').length;
   }
 
   private pauseGame(): void {
@@ -575,7 +640,7 @@ export class GameScene extends Phaser.Scene {
     if (!authored) return;
 
     GameScene.adaptiveHintsShown.add(levelId);
-    this.time.delayedCall(900, () => {
+    this.time.delayedCall(2600, () => {
       void aiHint(authored, this.levelDef.name).then((line) => {
         bus.emit('toast', { text: `ROOT: ${line ?? authored}` });
       });

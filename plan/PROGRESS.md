@@ -30,3 +30,7 @@ Record anything the next task needs to know: plan conflicts, changed names, know
 - F2: steps are plain strings (`'freeze'`, `'hero.big'`), not `{ kind }` objects. Patches scale the drawing only; `src/utils/fitBody.ts` keeps the hitbox fixed.
 - F4: glow, vignette and skyline are pre-drawn textures instead of shader effects, because the shaders cost about a third of the frame rate on a software renderer.
 - A bot finished all five levels with normal RAM. Live AI was tested through the dev proxy. Still needs a human: how it feels to play, and how the audio sounds.
+- UI upgrade (branch `ui-upgrade`): shared `src/ui/theme.ts` and `src/ui/Menu.ts`, new terminal, HUD, title, network level select, result, settings and controls screens. `Button.ts` is gone.
+- Game speed wraps `sys.step` of the Game scene, so `scene.time.now` runs on game time there, not wall time.
+- The gamepad is translated into key events in `src/systems/Gamepad.ts`. Tested with a simulated pad only; needs a real one.
+- The first walker in 1-1 moved from tile 12 to tile 60, so nobody is attacked while reading ROOT's first lines.

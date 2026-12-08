@@ -9,6 +9,10 @@ export function gradeRun(r: { deaths: number; coins: number; totalCoins: number 
   return 'C';
 }
 
+export function betterGrade(a?: Grade, b?: Grade): Grade | undefined {
+  return (['S', 'A', 'B', 'C'] as const).find((grade) => grade === a || grade === b);
+}
+
 /** Tell the player exactly what the next grade needs. */
 export function nextGradeTip(r: { deaths: number; coins: number; totalCoins: number }): string {
   const grade = gradeRun(r);

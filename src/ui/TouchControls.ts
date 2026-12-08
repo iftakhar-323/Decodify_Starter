@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { SIZE, UI } from '@/ui/theme';
 import { input } from '@/systems/InputManager';
 
 /**
@@ -14,16 +15,18 @@ export class TouchControls {
   ) {
     scene.input.addPointer(3);
 
-    this.makeButton(76, GAME.HEIGHT - 76, 38, '◀', 'left');
-    this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
-    this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
-    this.makeHackButton(GAME.WIDTH - 84, GAME.HEIGHT - 188);
+    const y = GAME.HEIGHT - 54;
+    this.makeButton(62, y, 46, '◀', 'left');
+    this.makeButton(170, y, 46, '▶', 'right');
+    this.makeButton(278, y, 36, '▼', 'down');
+    this.makeHackButton(GAME.WIDTH - 186, y);
+    this.makeButton(GAME.WIDTH - 66, y, 50, '▲', 'jump');
   }
 
   private makeHackButton(x: number, y: number): void {
     const circle = this.scene.add
-      .circle(x, y, 36, 0x7ef2d0, 0.22)
-      .setStrokeStyle(2, 0x7ef2d0, 0.55)
+      .circle(x, y, 46, UI.mint, 0.3)
+      .setStrokeStyle(3, UI.mint, 0.9)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true });
@@ -31,7 +34,7 @@ export class TouchControls {
     const label = this.scene.add
       .text(x, y, 'HACK', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: `${SIZE.large}px`,
         color: '#ffffff',
       })
       .setOrigin(0.5)
@@ -47,7 +50,7 @@ export class TouchControls {
     y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump',
+    action: 'left' | 'right' | 'down' | 'jump',
   ): void {
     const circle = this.scene.add
       .circle(x, y, radius, 0xffffff, 0.16)
@@ -82,6 +85,7 @@ export class TouchControls {
   destroy(): void {
     input.setTouch('left', false);
     input.setTouch('right', false);
+    input.setTouch('down', false);
     input.setTouch('jump', false);
     this.objects.forEach((object) => object.destroy());
     this.objects = [];

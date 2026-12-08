@@ -10,8 +10,11 @@ import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
+import { ControlsScene } from '@/scenes/ControlsScene';
+import { SettingsScene } from '@/scenes/SettingsScene';
 import { TerminalScene } from '@/scenes/TerminalScene';
 import { synth } from '@/audio/Synth';
+import { GamepadKeys } from '@/systems/Gamepad';
 import { settings } from '@/systems/Settings';
 import { SCENES } from '@/config/game';
 
@@ -45,6 +48,8 @@ const config: Phaser.Types.Core.GameConfig = {
     PauseScene,
     ResultScene,
     TerminalScene,
+    SettingsScene,
+    ControlsScene,
   ],
 };
 
@@ -58,6 +63,7 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+new GamepadKeys(game);
 
 synth.mount();
 

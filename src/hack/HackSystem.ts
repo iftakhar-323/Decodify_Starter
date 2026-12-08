@@ -73,9 +73,10 @@ export class HackSystem {
     this._ram = Math.min(RAM_MAX, this._ram + 1);
   }
 
-  update(deltaMs: number): TimedHackOp[] {
+  /** `regen` above 1 refills RAM faster. Hack timers are not affected. */
+  update(deltaMs: number, regen = 1): TimedHackOp[] {
     if (this._ram < RAM_MAX) {
-      this.regenAcc += deltaMs;
+      this.regenAcc += deltaMs * regen;
       while (this.regenAcc >= RAM_REGEN_MS && this._ram < RAM_MAX) {
         this.regenAcc -= RAM_REGEN_MS;
         this._ram += 1;

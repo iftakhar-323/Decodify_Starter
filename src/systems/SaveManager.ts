@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import { betterGrade, type Grade } from '@/utils/grade';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -8,6 +9,7 @@ export interface StorageLike {
 }
 
 export interface BestEntry {
+  grade?: Grade;
   coins: number;
   score: number;
   timeMs?: number;
@@ -21,6 +23,8 @@ export interface SaveData {
   best: Record<string, BestEntry>;
   /** Level ids where a source fragment was collected and the level completed. */
   fragments?: string[];
+  /** Index into SKINS. */
+  skin?: number;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
@@ -73,6 +77,7 @@ export class SaveManager {
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
       fragments: Array.isArray(raw.fragments) ? [...raw.fragments] : [],
+      skin: typeof raw.skin === 'number' ? raw.skin : 0,
     };
   }
 
@@ -126,7 +131,9 @@ export class SaveManager {
     if (entry.timeMs !== undefined) {
       timeMs = timeMs === undefined ? entry.timeMs : Math.min(timeMs, entry.timeMs);
     }
+    const grade = betterGrade(previous?.grade, entry.grade);
     this.data.best[levelId] = {
+      ...(grade ? { grade } : {}),
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
       ...(timeMs !== undefined ? { timeMs } : {}),
@@ -147,6 +154,20 @@ export class SaveManager {
 
   allFragments(): boolean {
     return (this.data.fragments ?? []).length >= 5;
+  }
+
+  /** Best coins of every level added up, so replaying cannot farm it. */
+  get totalCoins(): number {
+    return Object.values(this.data.best).reduce((sum, entry) => sum + (entry.coins || 0), 0);
+  }
+
+  get skin(): number {
+    return this.data.skin ?? 0;
+  }
+
+  setSkin(index: number): void {
+    this.data.skin = index;
+    this.persist();
   }
 
   reset(): void {

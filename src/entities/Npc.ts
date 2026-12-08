@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
+import { settings } from '@/systems/Settings';
+import { SIZE } from '@/ui/theme';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface NpcOptions {
@@ -81,12 +83,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const bubble = this.scene.add
       .text(this.x, this.y - 24, line, {
         fontFamily: GAME.FONT,
-        fontSize: '12px',
+        fontSize: `${Math.round((SIZE.small * settings.level('text')) / 100)}px`,
         color: '#0d1117',
         backgroundColor: '#f4f8ff',
         padding: { x: 8, y: 6 },
         align: 'center',
-        wordWrap: { width: 200 },
+        wordWrap: { width: 260 },
       })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.npcs + 1)

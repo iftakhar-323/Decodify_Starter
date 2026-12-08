@@ -4,6 +4,8 @@ import { DEPTH } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { settings } from '@/systems/Settings';
 import { TUNING } from '@/config/physics';
+import { skinAt } from '@/content/skins';
+import { save } from '@/systems/SaveManager';
 import { input } from '@/systems/InputManager';
 import { fitBody } from '@/utils/fitBody';
 import { approach } from '@/utils/math';
@@ -196,11 +198,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  /** Colour of the chosen skin. White leaves the sprite unchanged. */
+  private readonly skinTint = skinAt(save.skin, save.totalCoins).tint;
+
   syncHackTint(active: boolean): void {
     this.hackTint = active;
     if (this.dead) return;
     if (active) this.setTint(0x88eeff);
-    else this.clearTint();
+    else this.setTint(this.skinTint);
   }
 
   /** Run speed multiplier from the hero.fast patch. */

@@ -1,3 +1,5 @@
+import { ACTIONS, keyBindings, type Action } from '@/systems/KeyBindings';
+
 /**
  * One global input abstraction: keyboard today, touch (and whatever you add)
  * behind the same four intents.
@@ -6,17 +8,10 @@
  * `input.left`, `input.right`, `input.jumpHeld`, `input.consumeJump()`.
  */
 
-const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
-const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
-const DOWN_KEYS = ['ArrowDown', 'KeyS'];
-const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
-
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
-
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
-  private touch = { left: false, right: false, jump: false };
+  private touch = { left: false, right: false, down: false, jump: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -26,41 +21,45 @@ class InputManager {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (!CAPTURED.has(event.code)) return;
+    if (event.target instanceof HTMLInputElement) return;
+    if (!ACTIONS.some((action) => keyBindings.codes(action).includes(event.code))) return;
     // Only block Space scrolling. Do not preventDefault on movement keys —
     // Phaser ignores defaultPrevented keyboard events, which breaks Level Select.
     if (event.code === 'Space') event.preventDefault();
     if (event.repeat) return;
     this.held.add(event.code);
-    if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+    if (keyBindings.codes('jump').includes(event.code)) this.jumpQueued = true;
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
-    if (!CAPTURED.has(event.code)) return;
     this.held.delete(event.code);
   };
 
   private onBlur = (): void => {
     this.held.clear();
     this.jumpQueued = false;
-    this.touch.left = this.touch.right = this.touch.jump = false;
+    this.touch = { left: false, right: false, down: false, jump: false };
   };
 
+  private isHeld(action: Action): boolean {
+    return keyBindings.codes(action).some((code) => this.held.has(code));
+  }
+
   get left(): boolean {
-    return this.touch.left || LEFT_KEYS.some((k) => this.held.has(k));
+    return this.touch.left || this.isHeld('left');
   }
 
   get right(): boolean {
-    return this.touch.right || RIGHT_KEYS.some((k) => this.held.has(k));
+    return this.touch.right || this.isHeld('right');
   }
 
   get down(): boolean {
-    return DOWN_KEYS.some((k) => this.held.has(k));
+    return this.touch.down || this.isHeld('down');
   }
 
   /** True while a jump button is held — used for variable jump height. */
   get jumpHeld(): boolean {
-    return this.touch.jump || JUMP_KEYS.some((k) => this.held.has(k));
+    return this.touch.jump || this.isHeld('jump');
   }
 
   /**
@@ -74,7 +73,7 @@ class InputManager {
   }
 
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'down' | 'jump', down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }

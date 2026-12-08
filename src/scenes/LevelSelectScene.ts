@@ -1,27 +1,36 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
+import { PLAYER_SPEC } from '@/content/player';
+import { nextSkin, skinAt, skinGoal } from '@/content/skins';
+import { bus } from '@/core/EventBus';
 import { createBackground } from '@/core/background';
-import { WORLDS, type World } from '@/levels/worlds';
-import { save } from '@/systems/SaveManager';
+import { WORLDS, allLevels } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { save } from '@/systems/SaveManager';
+import { settings } from '@/systems/Settings';
+import { TEXT, UI, label } from '@/ui/theme';
 import { formatRunTime } from '@/utils/timeFormat';
 import type { LevelDef } from '@/types';
 
 interface Card {
   level: LevelDef;
-  container: Phaser.GameObjects.Container;
-  frame: Phaser.GameObjects.Rectangle;
+  node: Phaser.GameObjects.Rectangle;
+  x: number;
+  y: number;
   locked: boolean;
 }
 
-/**
- * Level select. Shows every level in the world, greys out locked ones, and
- * starts the chosen level. Progression is read from the save file.
- */
+const NODE = 76;
+
+/** The computer BIT is repairing, as a network. Each node is one level. */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private hero!: Phaser.GameObjects.Sprite;
+  private title!: Phaser.GameObjects.Text;
+  private details!: Phaser.GameObjects.Text;
+  private skinText!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -29,184 +38,213 @@ export class LevelSelectScene extends Phaser.Scene {
 
   create(): void {
     this.cards = [];
-    this.selected = 0;
+    createBackground(this, resolveTheme('circuit'), GAME.WIDTH);
+    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, UI.ink, 0.5).setOrigin(0);
+    label(this, GAME.WIDTH / 2, 42, 'CHOOSE A SYSTEM TO REPAIR', { size: 'title', bold: true });
 
-    const theme = resolveTheme('circuit');
-    createBackground(this, theme, GAME.WIDTH);
+    this.drawNetwork();
+    this.drawPanel();
 
-    this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
-        fontFamily: GAME.FONT,
-        fontSize: '42px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 8,
-      })
-      .setOrigin(0.5);
+    this.hero = this.add
+      .sprite(0, 0, PLAYER_SPEC.texture, 0)
+      .setScale(1.6)
+      .setOrigin(0.5, 0.9)
+      .play('player-idle');
 
-    this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5);
+    // Start on the newest open level, so "Play, Enter" continues the story.
+    const open = this.cards.filter((card) => !card.locked);
+    const fresh = open.findIndex((card) => !save.bestFor(card.level.id));
+    this.selected = Math.max(0, fresh);
+    this.moveHero(0);
+    this.draw();
+    this.bindKeys();
+  }
 
-    let worldIndex = 0;
-    for (const world of WORLDS) {
-      const labelY = 140 + worldIndex * 180;
-      this.add
-        .text(GAME.WIDTH / 2, labelY, world.name, {
-          fontFamily: GAME.MONO,
-          fontSize: '14px',
-          color: '#ffe9a8',
-        })
-        .setOrigin(0.5);
+  private drawNetwork(): void {
+    const levels = allLevels();
+    const spots = levels.map((_, i) => ({ x: 120 + i * 180, y: i % 2 === 0 ? 258 : 198 }));
+    const wires = this.add.graphics();
 
-      world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, labelY + 84);
-      });
-      worldIndex += 1;
-    }
-
-    this.add
-      .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 34,
-        '← → / A D  select        ENTER / Z / W / ↑  play        1-9  quick        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
-      )
-      .setOrigin(0.5);
-
-    this.select(0);
-
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-A', () => this.move(-1));
-    this.input.keyboard?.on('keydown-D', () => this.move(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
-    this.input.keyboard?.on('keydown-Z', () => this.startSelected());
-    this.input.keyboard?.on('keydown-W', () => this.startSelected());
-    this.input.keyboard?.on('keydown-UP', () => this.startSelected());
-    this.input.keyboard?.on('keydown-U', () => {
-      save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
-      this.scene.restart();
-    });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
-    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      const match = /^Digit([1-9])$/.exec(event.code);
-      if (!match) return;
-      const index = Number(match[1]) - 1;
-      if (index < this.cards.length) {
-        this.select(index);
-        this.startSelected();
+    levels.forEach((level, i) => {
+      const { x, y } = spots[i]!;
+      const locked = !save.isUnlocked(level.id);
+      const next = spots[i + 1];
+      const after = levels[i + 1];
+      if (next && after) {
+        const live = save.isUnlocked(after.id);
+        wires.lineStyle(live ? 6 : 3, live ? UI.mint : UI.line, live ? 0.9 : 0.6);
+        wires.lineBetween(x, y, next.x, next.y);
+        if (live) this.sendPacket({ x, y }, next, i);
       }
+
+      const index = this.cards.length;
+      const node = this.add
+        .rectangle(x, y, NODE, NODE, UI.panel)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerover', () => this.select(index))
+        .on('pointerdown', () => {
+          this.select(index);
+          this.startSelected();
+        });
+      label(this, x, y - 12, level.id, {
+        size: 'large',
+        bold: true,
+        color: locked ? TEXT.off : TEXT.main,
+      });
+      const best = save.bestFor(level.id);
+      const state = locked ? 'LOCKED' : best ? `${best.grade ?? '✓'}` : 'NEW';
+      const fragment = save.hasFragment(level.id) ? ' ◆' : '';
+      label(this, x, y + 16, state + fragment, {
+        size: locked ? 'small' : 'body',
+        mono: true,
+        bold: true,
+        color: locked ? TEXT.off : best ? TEXT.gold : TEXT.mint,
+      });
+      this.cards.push({ level, node, x, y, locked });
+    });
+
+    // Name each world under the middle of its own nodes.
+    let first = 0;
+    for (const world of WORLDS) {
+      const last = first + world.levels.length - 1;
+      const x = (spots[first]!.x + spots[last]!.x) / 2;
+      label(this, x, 326, world.name, { mono: true, color: TEXT.gold });
+      first = last + 1;
+    }
+  }
+
+  /** A bit of data running along a repaired wire. */
+  private sendPacket(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    i: number,
+  ): void {
+    if (settings.get('reducedMotion')) return;
+    const packet = this.add.rectangle(from.x, from.y, 10, 10, UI.gold);
+    this.tweens.add({
+      targets: packet,
+      x: to.x,
+      y: to.y,
+      duration: 1500,
+      delay: i * 300,
+      repeat: -1,
+      repeatDelay: 600,
     });
   }
 
-  private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
-    const unlocked = save.isUnlocked(level.id);
-    const width = 230;
-    const height = 130;
-    const gap = 34;
-    const total = world.levels.length * width + (world.levels.length - 1) * gap;
-    const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
+  private drawPanel(): void {
+    this.add.rectangle(GAME.WIDTH / 2, 406, 760, 112, UI.ink, 0.92).setStrokeStyle(2, UI.mint, 0.6);
+    this.title = label(this, GAME.WIDTH / 2, 374, '', { size: 'large', bold: true });
+    this.details = label(this, GAME.WIDTH / 2, 404, '', { color: TEXT.soft, wrap: 720 });
+    this.skinText = label(this, GAME.WIDTH / 2, 440, '', { mono: true, color: TEXT.gold })
+      .setPadding(10, 4)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.changeSkin());
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x16202e, 0.92).setOrigin(0.5);
-    frame.setStrokeStyle(2, 0xffffff, 0.2);
+    label(
+      this,
+      GAME.WIDTH / 2,
+      510,
+      '← →  choose     ENTER  play     C  colour     U  unlock all',
+      {
+        size: 'small',
+        mono: true,
+        color: TEXT.soft,
+      },
+    );
+    label(this, 60, 510, 'ESC  back', { size: 'small', mono: true, color: TEXT.soft })
+      .setPadding(10, 10)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.scene.start(SCENES.TITLE));
+  }
 
-    const number = this.add
-      .text(0, -height / 2 + 6, level.id, {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#9fb4cc',
-      })
-      .setOrigin(0.5, 0);
-
-    const name = this.add
-      .text(0, -10, level.name, {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: unlocked ? '#ffffff' : '#7d8ea6',
-        align: 'center',
-        wordWrap: { width: width - 30 },
-      })
-      .setOrigin(0.5);
-
-    const best = save.bestFor(level.id);
-    const timeHint = best?.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
-    const stats = this.add
-      .text(
-        0,
-        28,
-        best ? `best  ${best.coins} coins  ·  ${best.score} pts${timeHint}` : 'not played yet',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '11px',
-          color: '#b9c9dd',
-          align: 'center',
-        },
-      )
-      .setOrigin(0.5);
-
-    const badge = this.add
-      .text(0, height / 2 - 18, unlocked ? 'PLAY' : 'LOCKED', {
-        fontFamily: GAME.FONT,
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: unlocked ? '#7ef2d0' : '#c98a8a',
-      })
-      .setOrigin(0.5);
-
-    const diamond = this.add
-      .text(width / 2 - 16, -height / 2 + 6, save.hasFragment(level.id) ? '◆' : '◇', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: save.hasFragment(level.id) ? '#7ef2d0' : '#5c6b7a',
-      })
-      .setOrigin(0.5, 0);
-
-    const container = this.add.container(x, y, [frame, number, name, stats, badge, diamond]);
-    container.setSize(width, height);
-    container.setInteractive({ useHandCursor: true });
-
-    const cardIndex = this.cards.length;
-    container.on('pointerover', () => this.select(cardIndex));
-    container.on('pointerdown', () => {
-      this.select(cardIndex);
+  private bindKeys(): void {
+    const keys = this.input.keyboard;
+    for (const key of ['LEFT', 'A'])
+      keys?.on(`keydown-${key}`, () => this.select(this.selected - 1));
+    for (const key of ['RIGHT', 'D']) {
+      keys?.on(`keydown-${key}`, () => this.select(this.selected + 1));
+    }
+    for (const key of ['ENTER', 'SPACE', 'Z', 'W', 'UP']) {
+      keys?.on(`keydown-${key}`, (event: KeyboardEvent) => {
+        if (!event.repeat) this.startSelected();
+      });
+    }
+    keys?.on('keydown-C', () => this.changeSkin());
+    keys?.on('keydown-U', () => {
+      save.unlockAll(allLevels().map((level) => level.id));
+      this.scene.restart();
+    });
+    keys?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    keys?.on('keydown', (event: KeyboardEvent) => {
+      const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+      const index = Number(digit) - 1;
+      if (!digit || index >= this.cards.length) return;
+      this.select(index);
       this.startSelected();
     });
-
-    this.cards.push({ level, container, frame, locked: !unlocked });
   }
 
   private select(index: number): void {
-    if (this.cards.length === 0) return;
-    this.selected = (index + this.cards.length) % this.cards.length;
-    this.cards.forEach((card, i) => {
-      const active = i === this.selected;
-      card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.2);
-      card.frame.setFillStyle(active ? 0x1f2d40 : 0x16202e, 0.94);
-    });
+    const next = (index + this.cards.length) % this.cards.length;
+    if (next === this.selected) return;
+    this.selected = next;
+    bus.emit('sfx', { name: 'select' });
+    this.moveHero(settings.get('reducedMotion') ? 0 : 180);
+    this.draw();
   }
 
-  private move(delta: number): void {
-    this.select(this.selected + delta);
+  private moveHero(duration: number): void {
+    const card = this.cards[this.selected];
+    if (!card) return;
+    this.tweens.killTweensOf(this.hero);
+    const spot = { x: card.x, y: card.y - NODE / 2 };
+    if (duration === 0) this.hero.setPosition(spot.x, spot.y);
+    else this.tweens.add({ targets: this.hero, ...spot, duration, ease: 'Sine.easeOut' });
+  }
+
+  private draw(): void {
+    this.cards.forEach(({ node, locked }, i) => {
+      const on = i === this.selected;
+      node.setFillStyle(on ? UI.raised : UI.panel);
+      node.setStrokeStyle(on ? 4 : 2, on ? UI.gold : locked ? UI.line : UI.mint);
+    });
+
+    const card = this.cards[this.selected];
+    if (!card) return;
+    this.title.setText(card.level.name);
+    this.details.setText(this.describe(card));
+
+    const coins = save.totalCoins;
+    const skin = skinAt(save.skin, coins);
+    this.hero.setTint(skin.tint);
+    this.skinText.setText(`BIT colour: ${skin.name}  ·  ${skinGoal(coins)}`);
+  }
+
+  private describe(card: Card): string {
+    if (card.locked) return 'Locked. Repair the system before it first.';
+    const best = save.bestFor(card.level.id);
+    if (!best) return 'Not repaired yet. Tap it or press ENTER to play.';
+    const total = (card.level.objects ?? []).filter((object) => object.type === 'coin').length;
+    const time = best.timeMs === undefined ? '' : `  ·  ${formatRunTime(best.timeMs)}`;
+    const fragment = save.hasFragment(card.level.id) ? '◆ fragment found' : '◇ fragment hidden';
+    return `Best: ${best.coins}/${total} coins${time}  ·  ${best.score} pts  ·  ${fragment}`;
+  }
+
+  private changeSkin(): void {
+    save.setSkin(nextSkin(save.skin, save.totalCoins));
+    bus.emit('sfx', { name: 'select' });
+    this.draw();
   }
 
   private startSelected(): void {
     const card = this.cards[this.selected];
     if (!card) return;
-
     if (card.locked) {
-      this.cameras.main.shake(120, 0.004);
+      bus.emit('sfx', { name: 'error' });
+      if (!settings.get('reducedMotion')) this.cameras.main.shake(120, 0.004);
       return;
     }
-
     gameState.startRun(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id, respawn: false });
   }

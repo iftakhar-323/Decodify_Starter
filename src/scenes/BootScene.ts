@@ -7,7 +7,11 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { isAiConfigured } from '@/ai/client';
+import { skinAt } from '@/content/skins';
 import { save } from '@/systems/SaveManager';
+import { settings } from '@/systems/Settings';
+import { Menu } from '@/ui/Menu';
+import { TEXT, label } from '@/ui/theme';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -73,6 +77,16 @@ export class PreloadScene extends Phaser.Scene {
   }
 }
 
+const RESET_HINT = 'M  mute     R  reset saved progress';
+
+/** The title types these by itself, so the idea is clear before play starts. */
+const DEMO = [
+  { text: 'make me giant', scale: 4.4, speed: 1 },
+  { text: 'make me fast', scale: 3, speed: 3 },
+  { text: 'gravity is optional', scale: 3, speed: 1 },
+] as const;
+const HERO_Y = 326;
+
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
@@ -82,123 +96,102 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('circuit');
-    createBackground(this, theme, GAME.WIDTH);
+    this.resetArmed = false;
+    createBackground(this, resolveTheme('circuit'), GAME.WIDTH);
+    const x = GAME.WIDTH / 2;
 
-    const centerX = GAME.WIDTH / 2;
+    label(this, x, 82, 'DECODIFY', { size: 'hero', bold: true }).setStroke('#0b1220', 12);
+    label(this, x, 136, 'Type a sentence. Change the rules of the game.', {
+      size: 'large',
+      outline: true,
+    });
+    this.playDemo(x);
 
-    const title = this.add
-      .text(centerX, 120, 'DECODIFY', {
-        fontFamily: GAME.FONT,
-        fontSize: '72px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
+    new Menu(
+      this,
+      [
+        { label: 'Play', onSelect: () => this.play() },
+        { label: 'Settings', onSelect: () => this.openSettings() },
+      ],
+      { x, y: 376, width: 260 },
+    );
 
-    this.tweens.add({
-      targets: title,
-      x: centerX + 2,
-      duration: 70,
-      yoyo: true,
-      repeat: 3,
-      delay: 900,
-      onYoyo: () => title.setAlpha(0.85),
-      onRepeat: () => title.setAlpha(1),
+    const ai = isAiConfigured() ? 'ROOT: AI online' : 'ROOT: offline brain, everything works';
+    label(this, x, 474, ai, { size: 'small', mono: true, color: TEXT.mint, outline: true });
+    this.footer = label(this, x, 510, RESET_HINT, {
+      size: 'small',
+      mono: true,
+      color: TEXT.soft,
+      outline: true,
     });
 
-    this.add
-      .text(centerX, 188, 'hack the game from the inside', {
-        fontFamily: GAME.FONT,
-        fontSize: '22px',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5);
-
-    const aiLine = isAiConfigured() ? 'AI: online mode' : 'AI: offline mode (all hacks work)';
-
-    this.add
-      .text(centerX, 220, aiLine, {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        color: '#eaf3ff',
-        stroke: '#1b2430',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5);
-
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 284,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
-
-    this.add
-      .text(
-        centerX,
-        444,
-        'A / D   move        SPACE   jump        E   hack        M   mute        ESC   pause',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
-        },
-      )
-      .setOrigin(0.5);
-
-    this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'R resets saved progress', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
-      })
-      .setOrigin(0.5);
-
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.keyboard?.on('keydown-Z', () => this.play());
-    this.input.keyboard?.on('keydown-W', () => this.play());
-    this.input.keyboard?.on('keydown-UP', () => this.play());
-    this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+  }
+
+  private playDemo(x: number): void {
+    const skin = skinAt(save.skin, save.totalCoins);
+    const hero = this.add
+      .sprite(x, HERO_Y, PLAYER_SPEC.texture, 0)
+      .setScale(3)
+      .setOrigin(0.5, 0.9)
+      .setTint(skin.tint)
+      .play('player-run');
+    const line = label(this, x, 176, '', { mono: true, color: TEXT.gold })
+      .setBackgroundColor('#0b1220ee')
+      .setPadding(14, 8);
+
+    let index = 0;
+    let typed = 0;
+    const tick = (): void => {
+      const demo = DEMO[index % DEMO.length]!;
+      typed += 1;
+      if (typed <= demo.text.length) {
+        line.setText(`> ${demo.text.slice(0, typed)}_`);
+        this.time.delayedCall(70, tick);
+        return;
+      }
+      line.setText(`> ${demo.text}`);
+      hero.anims.timeScale = demo.speed;
+      const still = settings.get('reducedMotion');
+      this.tweens.add({ targets: hero, scale: demo.scale, duration: still ? 0 : 260 });
+      const floats = index % DEMO.length === 2;
+      if (floats && !still) {
+        this.tweens.add({ targets: hero, y: HERO_Y - 40, duration: 900, yoyo: true });
+      }
+      this.time.delayedCall(2200, () => {
+        hero.setScale(3).setY(HERO_Y);
+        hero.anims.timeScale = 1;
+        index += 1;
+        typed = 0;
+        tick();
+      });
+    };
+    tick();
   }
 
   private play(): void {
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 
+  private openSettings(): void {
+    this.scene.launch(SCENES.SETTINGS, { from: SCENES.TITLE });
+    this.scene.sleep();
+  }
+
   private resetProgress(): void {
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
+      this.footer.setText('Press R again to erase saved progress').setColor(TEXT.red);
       this.time.delayedCall(2500, () => {
+        if (!this.resetArmed) return;
         this.resetArmed = false;
-        this.footer.setText('R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText(RESET_HINT).setColor(TEXT.soft);
       });
       return;
     }
-
     save.reset();
     this.resetArmed = false;
-    this.footer.setText('Progress erased.').setColor('#b7f0c8');
+    this.footer.setText('Progress erased.').setColor(TEXT.mint);
   }
 }

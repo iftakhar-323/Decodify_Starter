@@ -120,7 +120,7 @@ export interface GameEvents {
   'hack:submit': { text: string };
   'hack:op': { op: HackOp };
   'hack:run': { op: HackOp };
-  'hack:failed': { reason: HackFailure | 'unknown' };
+  'hack:failed': { reason: HackFailure };
   'hack:ended': { op: TimedHackOp };
   'patch:changed': { patch: PatchId | null };
   'ram:changed': { ram: number; max: number };

@@ -2,15 +2,16 @@ import type { StorageLike } from '@/systems/SaveManager';
 
 export type { StorageLike };
 
-export type SettingKey = 'muted' | 'assist' | 'reducedMotion';
+export type SettingKey = 'muted' | 'assist' | 'invincible' | 'fastRam' | 'reducedMotion';
 
 const STORAGE_KEY = 'decodify.settings.v1';
 
-/** Stepped settings with their limits. Volumes are 0 to 10; speed is percent. */
+/** Stepped settings with their limits. Volumes are 0 to 10; speed and text are percent. */
 export const LEVELS = {
   music: { min: 0, max: 10, step: 1, initial: 7 },
   sfx: { min: 0, max: 10, step: 1, initial: 7 },
   speed: { min: 60, max: 100, step: 10, initial: 100 },
+  text: { min: 100, max: 140, step: 20, initial: 100 },
 } as const;
 export type LevelKey = keyof typeof LEVELS;
 
@@ -36,10 +37,13 @@ function defaults(): SettingsData {
   return {
     muted: false,
     assist: false,
+    invincible: false,
+    fastRam: false,
     reducedMotion: defaultReducedMotion(),
     music: LEVELS.music.initial,
     sfx: LEVELS.sfx.initial,
     speed: LEVELS.speed.initial,
+    text: LEVELS.text.initial,
   };
 }
 
@@ -70,11 +74,14 @@ export class Settings {
       return {
         muted: Boolean(parsed.muted),
         assist: Boolean(parsed.assist),
+        invincible: Boolean(parsed.invincible),
+        fastRam: Boolean(parsed.fastRam),
         reducedMotion:
           typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : base.reducedMotion,
         music: readLevel('music', parsed.music),
         sfx: readLevel('sfx', parsed.sfx),
         speed: readLevel('speed', parsed.speed),
+        text: readLevel('text', parsed.text),
       };
     } catch {
       return base;

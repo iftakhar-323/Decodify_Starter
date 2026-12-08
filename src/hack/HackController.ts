@@ -4,11 +4,14 @@ import { bus } from '@/core/EventBus';
 import { GAME } from '@/config/game';
 import { parseProgram } from '@/hack/program';
 import { HackSystem, RAM_MAX } from '@/hack/HackSystem';
+import { guessIntent, offlineAdvice } from '@/hack/guess';
+import { HackGuide } from '@/hack/HackGuide';
 import { secretReply } from '@/hack/secrets';
 import {
   HACK_OPS,
   isPatch,
   type HackOp,
+  type HackReply,
   type HackResult,
   type HackStep,
   type PatchId,
@@ -20,6 +23,7 @@ import type { RamChip } from '@/entities/RamChip';
 import type { Enemy } from '@/entities/Enemy';
 import type { Spikes } from '@/entities/Spikes';
 import type { Tracer } from '@/entities/enemies/Tracer';
+import { settings } from '@/systems/Settings';
 import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 const OPEN_RANGE_TILES = 10;
@@ -29,8 +33,10 @@ export class HackController {
   readonly system = new HackSystem();
   private unsubscribers: Array<() => void> = [];
   private requestGen = 0;
+  private guide: HackGuide;
 
   constructor(private scene: GameScene) {
+    this.guide = new HackGuide(scene, () => this.nearestClosedGate());
     this.unsubscribers.push(
       bus.on('hack:submit', ({ text }) => this.submit(text)),
       bus.on('hack:op', ({ op }) => {
@@ -112,32 +118,40 @@ export class HackController {
       return;
     }
 
+    const ctx = this.buildContext();
     if (!isAiConfigured()) {
-      bus.emit('hack:failed', { reason: 'unknown' });
-      bus.emit('sfx', { name: 'error' });
+      this.runGuess(text, ctx.nearby);
       return;
     }
 
     bus.emit('toast', { text: 'ROOT is compiling...' });
-    const ctx = this.buildContext();
     void interpretWithAi(text, ctx).then((reply) => {
       if (req !== this.requestGen) return;
-      if (!reply) {
-        bus.emit('hack:failed', { reason: 'unknown' });
-        bus.emit('sfx', { name: 'error' });
-        return;
-      }
-      const result = this.runProgram(reply.steps);
-      if (result.ok) {
-        bus.emit('toast', { text: `ROOT: ${reply.line}` });
-      }
+      if (reply) this.runReply(reply);
+      else this.runGuess(text, ctx.nearby);
     });
   }
 
+  private runReply(reply: HackReply): void {
+    if (this.runProgram(reply.steps).ok) bus.emit('toast', { text: `ROOT: ${reply.line}` });
+  }
+
+  /** No model, or no usable answer from it: fall back to ROOT's own brain. */
+  private runGuess(text: string, nearby: readonly string[]): void {
+    const guess = guessIntent(text, nearby);
+    if (guess) {
+      this.runReply(guess);
+      return;
+    }
+    bus.emit('toast', { text: offlineAdvice(nearby) });
+    bus.emit('sfx', { name: 'error' });
+  }
+
   update(deltaMs: number): void {
+    this.guide.update(this.system.ram);
     const before = this.system.ram;
     const patchBefore = this.system.patch;
-    const ended = this.system.update(deltaMs);
+    const ended = this.system.update(deltaMs, settings.get('fastRam') ? 2 : 1);
     if (patchBefore !== this.system.patch) this.showPatch(this.system.patch);
     for (const op of ended) {
       this.end(op);
@@ -148,6 +162,7 @@ export class HackController {
 
   destroy(): void {
     this.requestGen += 1;
+    this.guide.destroy();
     this.unsubscribers.forEach((off) => off());
     this.unsubscribers = [];
   }
@@ -156,10 +171,12 @@ export class HackController {
     const player = this.scene.player;
     const tileX = player ? Math.floor(player.x / GAME.TILE_SIZE) : 0;
     const nearby = new Set<string>();
-    for (const obj of this.scene.levelDef.objects ?? []) {
-      if (Math.abs(obj.x - tileX) > NEARBY_TILES) continue;
+    (this.scene.levelDef.objects ?? []).forEach((obj, index) => {
+      // Skip opened gates and defeated enemies, so ROOT never talks about them.
+      if (Math.abs(obj.x - tileX) > NEARBY_TILES || gameState.isConsumed(index)) return;
       nearby.add(obj.type);
-    }
+    });
+    if (this.spikesNear(player?.x ?? 0)) nearby.add('spike');
 
     const active = HACK_OPS.filter(
       (op) => op !== 'open' && this.system.isActive(op as TimedHackOp),
@@ -213,6 +230,15 @@ export class HackController {
     }
   }
 
+  /** One short phrase for the terminal: what this program would hit. */
+  describeTarget(steps: readonly HackStep[]): { text: string; found: boolean } {
+    if (!steps.includes('open')) return { text: `COST ${steps.length} RAM`, found: true };
+    const gate = this.nearestClosedGate();
+    if (!gate) return { text: 'NO GATE IN RANGE', found: false };
+    const tiles = Math.round(Math.abs(gate.x - this.scene.player.x) / GAME.TILE_SIZE);
+    return { text: `COST ${steps.length} RAM   GATE ${tiles} tiles away`, found: true };
+  }
+
   private nearestClosedGate(): Gate | null {
     const player = this.scene.player;
     if (!player) return null;
@@ -255,6 +281,12 @@ export class HackController {
       const spike = child as Spikes;
       if (typeof spike.setArmed === 'function') fn(spike);
     }
+  }
+
+  private spikesNear(x: number): boolean {
+    return this.scene.groups.hazards
+      .getChildren()
+      .some((child) => Math.abs((child as Spikes).x - x) <= NEARBY_TILES * GAME.TILE_SIZE);
   }
 
   tryCollectChip(chip: RamChip): void {
