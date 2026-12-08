@@ -58,11 +58,11 @@ test('pause settings work with the keyboard only and are saved', async ({ page }
   await page.keyboard.press('ArrowLeft');
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
-  await page.waitForTimeout(100);
-  const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('decodify.settings.v1') ?? '{}'),
-  );
-  expect(saved).toMatchObject({ music: 6, speed: 90 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('decodify.settings.v1') ?? '{}')),
+    )
+    .toMatchObject({ music: 6, speed: 90 });
   await page.keyboard.press('Escape');
   await waitScene(page, 'Pause');
   await page.keyboard.press('Escape');
