@@ -240,6 +240,11 @@
       "speed": 90
     },
     {
+      "type": "fragment",
+      "x": 41,
+      "y": 9
+    },
+    {
       "type": "goal",
       "x": 69,
       "y": 14

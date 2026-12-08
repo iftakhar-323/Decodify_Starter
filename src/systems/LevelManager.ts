@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { tileKeysFor } from '@/config/theme';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
@@ -91,8 +92,9 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
+            const tiles = tileKeysFor(this.def.theme);
             this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+              .image(px, py, exposedTop ? tiles.top : tiles.body)
               .setDepth(DEPTH.tiles);
             break;
           }

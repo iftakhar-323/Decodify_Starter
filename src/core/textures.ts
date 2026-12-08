@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { THEMES } from '@/config/theme';
+import type { ThemeName } from '@/types';
 import { seededRandom } from '@/utils/math';
 
 /**
@@ -30,6 +32,7 @@ export const TEX = {
   ram: 'ram',
   leak: 'leak',
   tracer: 'tracer',
+  fragment: 'fragment',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -267,6 +270,26 @@ function drawTracer(ctx: Ctx): void {
   ctx.fillRect(18, 10, 2, 2);
 }
 
+function drawFragment(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#7ef2d0';
+  ctx.beginPath();
+  ctx.moveTo(16, 4);
+  ctx.lineTo(28, 16);
+  ctx.lineTo(16, 28);
+  ctx.lineTo(4, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e8fff8';
+  ctx.beginPath();
+  ctx.moveTo(16, 10);
+  ctx.lineTo(22, 16);
+  ctx.lineTo(16, 22);
+  ctx.lineTo(10, 16);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawGoal(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 96);
   // pole
@@ -297,38 +320,21 @@ function drawGoal(ctx: Ctx): void {
 
 function drawNpc(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  // antenna
-  ctx.strokeStyle = '#9fb4cc';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.lineTo(16, 3);
-  ctx.stroke();
-  circle(ctx, 16, 3, 2);
-  ctx.fillStyle = '#ffd166';
+  ctx.fillStyle = '#2a3140';
+  rounded(ctx, 4, 4, 24, 22, 4);
   ctx.fill();
-  // body
-  ctx.fillStyle = '#5aa9f2';
-  rounded(ctx, 7, 7, 18, 20, 7);
-  ctx.fill();
-  ctx.fillStyle = '#8ac6ff';
-  rounded(ctx, 9, 8, 14, 8, 5);
-  ctx.fill();
-  // visor
-  ctx.fillStyle = '#122030';
-  rounded(ctx, 9, 14, 14, 7, 3);
+  ctx.fillStyle = '#121820';
+  rounded(ctx, 6, 6, 20, 14, 3);
   ctx.fill();
   ctx.fillStyle = '#7ef2d0';
-  circle(ctx, 13, 17, 1.6);
+  ctx.fillRect(8, 9, 16, 9);
+  ctx.fillStyle = '#e8fff8';
+  ctx.fillRect(9, 10, 6, 2);
+  ctx.fillStyle = '#94a3b8';
+  rounded(ctx, 12, 24, 8, 5, 2);
   ctx.fill();
-  circle(ctx, 19, 17, 1.6);
-  ctx.fill();
-  // feet
-  ctx.fillStyle = '#2f5f8f';
-  rounded(ctx, 8, 26, 6, 4, 2);
-  ctx.fill();
-  rounded(ctx, 18, 26, 6, 4, 2);
-  ctx.fill();
+  ctx.fillStyle = '#5c6778';
+  ctx.fillRect(10, 28, 12, 2);
 }
 
 function drawWalker(ctx: Ctx): void {
@@ -368,116 +374,50 @@ function drawWalker(ctx: Ctx): void {
 }
 
 function drawHero(ctx: Ctx): void {
-  const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
+  const cyan = '#22d3ee';
+  const cyanDark = '#0891b2';
+  const cable = '#ff6b6b';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
     ctx.save();
     ctx.clearRect(ox, 0, 32, 32);
 
-    const isRun = index >= 1 && index <= 4;
-    const phase = isRun ? index - 1 : 0;
-    const bob = isRun && phase % 2 === 1 ? 1 : 0;
+    const bob = index >= 1 && index <= 4 && (index - 1) % 2 === 1 ? 1 : 0;
     const hurt = index === 7;
+    const blinkOff = index === 0 || index === 2 || index === 4;
 
-    let footA = 26;
-    let footB = 26;
-    let offA = -6;
-    let offB = 2;
-
-    if (isRun) {
-      const swing = [0, 2, 0, -2][phase] ?? 0;
-      const lift = [0, 1, 0, 1][phase] ?? 0;
-      offA = -6 + swing;
-      offB = 2 - swing;
-      footA = 26 - lift;
-      footB = 26 - (1 - lift);
-    } else if (index === 5) {
-      // jump: feet tucked
-      footA = 24;
-      footB = 24;
-      offA = -5;
-      offB = 1;
-    } else if (index === 6) {
-      // fall: feet spread
-      offA = -8;
-      offB = 4;
-    } else if (hurt) {
-      footA = 25;
-      footB = 25;
-      offA = -8;
-      offB = 4;
-    }
-
-    // shoes
-    ctx.fillStyle = shoe;
-    rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
+    ctx.fillStyle = cyan;
+    rounded(ctx, ox + 7, 8 + bob, 18, 18, 6);
     ctx.fill();
-    rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
+    ctx.fillStyle = cyanDark;
+    rounded(ctx, ox + 9, 22 + bob, 14, 4, 2);
     ctx.fill();
 
-    // body
-    ctx.fillStyle = body;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
-    ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
+    ctx.fillStyle = cable;
+    ctx.fillRect(ox + 22, 14 + bob, 6, 2);
+    ctx.fillRect(ox + 25, 14 + bob, 2, 5);
 
-    // scarf
-    ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
-    ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
-
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
-    ctx.fill();
-
+    ctx.fillStyle = '#041015';
+    ctx.fillRect(ox + 11, 13 + bob, 10, 8);
     if (hurt) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
-        ctx.stroke();
-      });
-    } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
-      ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
-      ctx.fill();
+      ctx.strokeStyle = '#ff8ba5';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ox + 12, 14 + bob);
+      ctx.lineTo(ox + 20, 20 + bob);
+      ctx.moveTo(ox + 20, 14 + bob);
+      ctx.lineTo(ox + 12, 20 + bob);
+      ctx.stroke();
+    } else if (!blinkOff) {
+      ctx.fillStyle = '#7ef2d0';
+      ctx.fillRect(ox + 18, 16 + bob, 2, 6);
     }
 
-    // arms
-    ctx.fillStyle = body;
-    if (index === 5) {
-      rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
-      ctx.fill();
-    } else {
-      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
-      ctx.fill();
-      rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
-      ctx.fill();
-    }
-
-    // outline
-    ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
+    ctx.strokeStyle = '#083344';
     ctx.lineWidth = 1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    rounded(ctx, ox + 7, 8 + bob, 18, 18, 6);
     ctx.stroke();
-
     ctx.restore();
   };
 
@@ -489,6 +429,27 @@ function drawHero(ctx: Ctx): void {
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
+  for (const name of Object.keys(THEMES) as ThemeName[]) {
+    const theme = THEMES[name];
+    makeCanvas(scene, `tile-body-${name}`, 32, 32, (ctx) => {
+      ctx.fillStyle = theme.tileBody;
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(0, 22, 32, 10);
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.strokeRect(0.5, 0.5, 31, 31);
+    });
+    makeCanvas(scene, `tile-top-${name}`, 32, 32, (ctx) => {
+      ctx.fillStyle = theme.tileBody;
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = theme.tileTop;
+      ctx.fillRect(0, 0, 32, 9);
+      ctx.fillStyle = theme.tileLight;
+      ctx.fillRect(0, 0, 32, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(0, 9, 32, 2);
+    });
+  }
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
@@ -501,6 +462,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.leak, 32, 32, drawLeak);
   makeCanvas(scene, TEX.tracer, 32, 32, drawTracer);
+  makeCanvas(scene, TEX.fragment, 32, 32, drawFragment);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';

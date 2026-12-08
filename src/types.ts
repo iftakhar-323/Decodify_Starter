@@ -51,7 +51,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'circuit' | 'core';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -60,6 +60,9 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  tileTop: string;
+  tileLight: string;
+  tileBody: string;
 }
 
 export type DeathCause = 'pit' | 'spike' | 'enemy';

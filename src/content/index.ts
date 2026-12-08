@@ -1,6 +1,7 @@
 import { registerEntity } from '@/core/Registry';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { Fragment } from '@/entities/Fragment';
 import { Gate } from '@/entities/Gate';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -43,6 +44,8 @@ registerEntity('phantom', (scene, spec) => {
 });
 
 registerEntity('ram', (scene, spec) => new RamChip(scene, spec.x, spec.y));
+
+registerEntity('fragment', (scene, spec) => new Fragment(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 

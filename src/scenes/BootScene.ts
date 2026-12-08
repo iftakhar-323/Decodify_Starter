@@ -87,7 +87,7 @@ export class TitleScene extends Phaser.Scene {
 
     const centerX = GAME.WIDTH / 2;
 
-    this.add
+    const title = this.add
       .text(centerX, 150, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
@@ -98,6 +98,25 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
+
+    this.tweens.add({
+      targets: title,
+      x: centerX + 2,
+      duration: 70,
+      yoyo: true,
+      repeat: 3,
+      delay: 900,
+      onYoyo: () => title.setAlpha(0.85),
+      onRepeat: () => title.setAlpha(1),
+    });
+
+    this.add
+      .text(centerX, 188, 'hack the game from the inside', {
+        fontFamily: GAME.FONT,
+        fontSize: '17px',
+        color: '#c9f4ff',
+      })
+      .setOrigin(0.5);
 
     const aiLine = isAiConfigured()
       ? 'AI: online mode'
@@ -135,7 +154,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A / D   move        SPACE   jump        E   hack        M   mute        ESC   pause',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -145,7 +164,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -171,7 +190,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText('R resets saved progress').setColor('#c9d6e8');
       });
       return;
     }

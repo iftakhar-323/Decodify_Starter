@@ -13,7 +13,7 @@ Task 11 must start 45 minutes before the deadline, even if earlier boxes are emp
 - [ ] **Task 7** [Levels and themes](tasks/07-levels-and-themes.md)
 - [ ] **F1** [Charm and secrets](tasks/F1-charm-and-secrets.md)
 - [x] **Task 8** [AI interpreter and adaptive hints](tasks/08-ai-interpreter-and-adaptive-hints.md)
-- [ ] **Task 9** [Audio and settings](tasks/09-audio-and-settings.md)
+- [x] **Task 9** [Audio and settings](tasks/09-audio-and-settings.md)
 - [ ] **Task 10** [Polish and identity](tasks/10-polish-and-identity.md)
 - [ ] **F2** [Live patches and combos](tasks/F2-live-patches-and-combos.md) *(optional, only with spare time)*
 - [ ] **F3** [ROOT's debrief](tasks/F3-root-s-debrief.md) *(optional, only with spare time)*

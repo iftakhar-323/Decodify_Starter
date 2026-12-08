@@ -18,6 +18,8 @@ import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { settings } from '@/systems/Settings';
+import type { Fragment } from '@/entities/Fragment';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { RamChip } from '@/entities/RamChip';
@@ -68,6 +70,8 @@ export class GameScene extends Phaser.Scene {
   hack!: HackController;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  private hitstopTimer: number | undefined;
+  private effectUnsubs: Array<() => void> = [];
 
   constructor() {
     super(SCENES.GAME);
@@ -149,7 +153,21 @@ export class GameScene extends Phaser.Scene {
       this.scheduleAdaptiveHint();
     }
 
+    this.createScanlines();
+    this.effectUnsubs.push(
+      bus.on('hack:run', () => {
+        if (settings.get('reducedMotion')) return;
+        this.burst(this.player.x, this.player.y, 0x22d3ee, 10);
+      }),
+    );
+
     this.events.once('shutdown', () => {
+      if (this.hitstopTimer !== undefined) {
+        window.clearTimeout(this.hitstopTimer);
+        this.hitstopTimer = undefined;
+      }
+      this.effectUnsubs.forEach((off) => off());
+      this.effectUnsubs = [];
       this.hack?.destroy();
       this.scene.stop(SCENES.TERMINAL);
       this.scene.stop(SCENES.HUD);
@@ -171,6 +189,7 @@ export class GameScene extends Phaser.Scene {
     this.hack?.tickPhantoms(time);
     this.player.update(time, delta);
     this.carryRiders();
+    this.player.syncHackTint(this.hack.hasActiveHack());
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('pit');
   }
@@ -238,6 +257,10 @@ export class GameScene extends Phaser.Scene {
       this.hack.tryCollectChip(object as RamChip);
     });
 
+    this.physics.add.overlap(this.player, this.groups.fragments, (_p, object) => {
+      this.handleFragment(object as Fragment);
+    });
+
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
     });
@@ -275,6 +298,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------- interaction */
+
+  private handleFragment(fragment: Fragment): void {
+    if (!fragment.collect()) return;
+    const index = fragment.getData('specIndex') as number | undefined;
+    if (typeof index === 'number') gameState.consume(index);
+    this.burst(fragment.x, fragment.y, 0x7ef2d0, 8);
+    bus.emit('toast', { text: 'Source fragment acquired' });
+  }
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
@@ -315,9 +346,12 @@ export class GameScene extends Phaser.Scene {
       const index = enemy.getData('specIndex') as number | undefined;
       if (typeof index === 'number') gameState.consume(index);
       gameState.addScore(enemy.points);
+      this.hack.system.addRam();
+      bus.emit('ram:changed', { ram: this.hack.system.ram, max: 3 });
       bus.emit('sfx', { name: 'stomp' });
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-      this.cameras.main.shake(70, 0.0035);
+      this.safeShake(70, 0.0035);
+      this.applyHitstop(60);
       return;
     }
 
@@ -358,13 +392,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Shared dying path so a fatal enemy hit cannot reach the goal (C3). */
-  private beginFatalDeath(_cause: DeathCause, alive = false): void {
+  private beginFatalDeath(cause: DeathCause, alive = false, enemyName = 'Walker'): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    const tileX = Math.floor(this.player.x / GAME.TILE_SIZE);
+    const crash =
+      cause === 'pit'
+        ? `NullFloorException at tile ${tileX}`
+        : cause === 'spike'
+          ? 'Segmentation fault: pointy'
+          : `Process BIT killed by ${enemyName}`;
+    bus.emit('toast', { text: crash });
+
     bus.emit('sfx', { name: 'hurt' });
     this.player.kill();
-    this.cameras.main.shake(140, 0.009);
+    this.safeShake(140, 0.009);
 
     this.time.delayedCall(780, () => {
       if (alive) this.scene.restart({ levelId: this.levelDef.id, respawn: true });
@@ -387,7 +430,15 @@ export class GameScene extends Phaser.Scene {
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
       score: gameState.score,
+      timeMs: gameState.timeMs,
     });
+
+    const objects = this.levelDef.objects ?? [];
+    for (let i = 0; i < objects.length; i++) {
+      if (objects[i]?.type === 'fragment' && gameState.isConsumed(i)) {
+        save.recordFragment(this.levelDef.id);
+      }
+    }
 
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
@@ -401,7 +452,9 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
-    this.cameras.main.flash(180, 255, 255, 255);
+    if (!settings.get('reducedMotion')) {
+      this.cameras.main.flash(180, 255, 255, 255);
+    }
 
     this.time.delayedCall(550, () => this.finishRun('complete'));
   }
@@ -410,12 +463,18 @@ export class GameScene extends Phaser.Scene {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
 
+    const totalCoins = (this.levelDef.objects ?? []).filter((o) => o.type === 'coin').length;
+
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
+      coins: outcome === 'complete' ? gameState.levelCoins : gameState.coins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
+      deaths: gameState.deaths,
+      hacks: gameState.hacks,
+      timeMs: gameState.timeMs,
+      totalCoins,
     };
 
     this.scene.stop(SCENES.HUD);
@@ -470,6 +529,32 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  private createScanlines(): void {
+    if (settings.get('reducedMotion')) return;
+    const g = this.add.graphics();
+    g.setScrollFactor(0);
+    g.setDepth(DEPTH.overlay + 2);
+    g.fillStyle(0x000000, 0.06);
+    for (let y = 0; y < GAME.HEIGHT; y += 4) {
+      g.fillRect(0, y, GAME.WIDTH, 1);
+    }
+  }
+
+  private safeShake(duration: number, intensity: number): void {
+    if (settings.get('reducedMotion')) return;
+    this.cameras.main.shake(duration, intensity);
+  }
+
+  private applyHitstop(ms: number): void {
+    if (settings.get('reducedMotion')) return;
+    this.physics.pause();
+    if (this.hitstopTimer !== undefined) window.clearTimeout(this.hitstopTimer);
+    this.hitstopTimer = window.setTimeout(() => {
+      this.physics.resume();
+      this.hitstopTimer = undefined;
+    }, ms);
+  }
 
   private scheduleAdaptiveHint(): void {
     const levelId = this.levelDef.id;

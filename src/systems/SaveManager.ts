@@ -10,6 +10,7 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  timeMs?: number;
 }
 
 export interface SaveData {
@@ -18,12 +19,14 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Level ids where a source fragment was collected and the level completed. */
+  fragments?: string[];
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, fragments: [] };
 }
 
 function detectStorage(): StorageLike | null {
@@ -69,6 +72,7 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      fragments: Array.isArray(raw.fragments) ? [...raw.fragments] : [],
     };
   }
 
@@ -86,6 +90,7 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      fragments: [...(this.data.fragments ?? [])],
     };
   }
 
@@ -117,11 +122,32 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
+    let timeMs = previous?.timeMs;
+    if (entry.timeMs !== undefined) {
+      timeMs =
+        timeMs === undefined ? entry.timeMs : Math.min(timeMs, entry.timeMs);
+    }
     this.data.best[levelId] = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
+      ...(timeMs !== undefined ? { timeMs } : {}),
     };
     this.persist();
+  }
+
+  recordFragment(levelId: string): void {
+    if (!this.data.fragments) this.data.fragments = [];
+    if (this.data.fragments.includes(levelId)) return;
+    this.data.fragments.push(levelId);
+    this.persist();
+  }
+
+  hasFragment(levelId: string): boolean {
+    return (this.data.fragments ?? []).includes(levelId);
+  }
+
+  allFragments(): boolean {
+    return (this.data.fragments ?? []).length >= 5;
   }
 
   reset(): void {

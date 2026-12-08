@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { bus } from '@/core/EventBus';
 import { DEPTH } from '@/config/game';
+import { TEX } from '@/core/textures';
+import { settings } from '@/systems/Settings';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
@@ -40,6 +42,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private invulnUntil = 0;
   private facing = 1;
   private dropUntil = 0;
+  private wasOnGround = true;
+  private dustAcc = 0;
+  private hackTint = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -69,6 +74,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
+    const worldG = this.scene.physics.world.gravity.y;
+
+    if (!onGround && input.jumpHeld && Math.abs(this.body.velocity.y) < 60) {
+      this.body.setGravityY(-worldG * 0.5);
+    } else {
+      this.body.setGravityY(0);
+    }
+
+    if (onGround && !this.wasOnGround) {
+      this.landSquash();
+    }
+    this.wasOnGround = onGround;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     // Y max must allow spring launches (springVelocity can exceed maxFall).
@@ -127,6 +144,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
     } else if (vx > 18) {
       this.play(PLAYER_ANIM.run, true);
+      this.spawnRunDust(delta);
     } else {
       this.play(PLAYER_ANIM.idle, true);
     }
@@ -172,9 +190,48 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
     this.play(PLAYER_ANIM.hurt, true);
 
-    this.setTint(0xff8a8a);
-    this.scene.time.delayedCall(150, () => this.clearTint());
+    if (!settings.get('reducedMotion')) {
+      this.setTint(0xff8a8a);
+      this.scene.time.delayedCall(150, () => this.syncHackTint(this.hackTint));
+    }
     return true;
+  }
+
+  syncHackTint(active: boolean): void {
+    this.hackTint = active;
+    if (this.dead) return;
+    if (active) this.setTint(0x88eeff);
+    else this.clearTint();
+  }
+
+  private landSquash(): void {
+    if (settings.get('reducedMotion')) return;
+    this.scene.tweens.add({
+      targets: this,
+      scaleY: 0.82,
+      scaleX: 1.08,
+      duration: 70,
+      yoyo: true,
+    });
+  }
+
+  private spawnRunDust(delta: number): void {
+    if (settings.get('reducedMotion')) return;
+    this.dustAcc += delta;
+    if (this.dustAcc < 90) return;
+    this.dustAcc = 0;
+    const emitter = this.scene.add.particles(this.x, this.y + 14, TEX.particle, {
+      speed: { min: 10, max: 40 },
+      angle: { min: 200, max: 340 },
+      lifespan: 200,
+      scale: { start: 0.5, end: 0 },
+      alpha: { start: 0.4, end: 0 },
+      tint: 0xc9d6e8,
+      emitting: false,
+    });
+    emitter.setDepth(DEPTH.effects - 1);
+    emitter.explode(2);
+    this.scene.time.delayedCall(260, () => emitter.destroy());
   }
 
   /** Death animation. The scene decides when to restart. */

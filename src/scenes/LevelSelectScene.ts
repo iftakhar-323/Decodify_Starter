@@ -5,6 +5,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { formatRunTime } from '@/utils/timeFormat';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -135,8 +136,14 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
+    const timeHint =
+      best?.timeMs !== undefined ? `  ·  ${formatRunTime(best.timeMs)}` : '';
     const stats = this.add
-      .text(0, 28, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(
+        0,
+        28,
+        best ? `best  ${best.coins} coins  ·  ${best.score} pts${timeHint}` : 'not played yet',
+        {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#b9c9dd',
@@ -153,7 +160,15 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const diamond = this.add
+      .text(width / 2 - 16, -height / 2 + 6, save.hasFragment(level.id) ? '◆' : '◇', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: save.hasFragment(level.id) ? '#7ef2d0' : '#5c6b7a',
+      })
+      .setOrigin(0.5, 0);
+
+    const container = this.add.container(x, y, [frame, number, name, stats, badge, diamond]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
