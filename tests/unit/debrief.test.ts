@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEBRIEF_MAX_LENGTH, authoredDebrief } from '@/hack/debrief';
+import { DEBRIEF_MAX_LENGTH, authoredDebrief, numbersAreTrue } from '@/hack/debrief';
 import type { RunResult } from '@/types';
 
 const run = (over: Partial<RunResult>): RunResult => ({
@@ -24,4 +24,23 @@ describe('authoredDebrief', () => {
     expect(authoredDebrief(run(over))).toBe(line);
     expect(line.length).toBeLessThanOrEqual(DEBRIEF_MAX_LENGTH);
   });
+});
+
+describe('numbersAreTrue', () => {
+  const played = run({ hacks: 3, deaths: 0, coins: 7, totalCoins: 32, timeMs: 8500 });
+
+  it.each([
+    'Three hacks? Jumping is free, you know.',
+    'You left 25 coins. Rude.',
+    'Zero crashes. Suspicious.',
+    'No one saw that.',
+    'It compiled.',
+  ])('accepts %j', (line) => expect(numbersAreTrue(line, played)).toBe(true));
+
+  it.each([
+    'Nine hacks? Jumping is free, you know.',
+    '7 hacks!',
+    'One crash.',
+    'Six. Very thorough.',
+  ])('rejects %j', (line) => expect(numbersAreTrue(line, played)).toBe(false));
 });

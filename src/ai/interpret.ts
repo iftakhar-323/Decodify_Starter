@@ -1,5 +1,5 @@
 import { ask, askJson, isAiConfigured } from '@/ai/client';
-import { DEBRIEF_MAX_LENGTH } from '@/hack/debrief';
+import { DEBRIEF_MAX_LENGTH, numbersAreTrue } from '@/hack/debrief';
 import {
   MAX_STEPS,
   isHackStep,
@@ -138,11 +138,12 @@ export async function aiDebrief(result: RunResult, levelName: string): Promise<s
   });
   const line = await ask(`Comment on this run using one specific fact from it: ${facts}`, {
     system:
-      'You are ROOT, a dry, brief, kind old process inside the game Decodify. Tease the player about one fact, never list the stats. One sentence, at most 9 words. No quotes, no markdown. Tone: Six crashes. Very thorough. / You left fourteen coins. Rude. / Nine hacks? Jumping is free, you know.',
+      'You are ROOT, a dry, brief, kind old process inside the game Decodify. Tease the player about one fact, never list the stats. One sentence, at most 9 words. No quotes, no markdown. Any number must come from the facts. Tone: Very thorough crashing. / You left coins behind. Rude. / Jumping is free, you know.',
     temperature: 0.8,
     timeoutMs: DEBRIEF_TIMEOUT_MS,
   });
   if (!line || line.length > DEBRIEF_MAX_LENGTH || line.includes('\n')) return null;
+  if (!numbersAreTrue(line, result)) return null;
   return line;
 }
 
