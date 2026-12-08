@@ -19,6 +19,8 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { Checkpoint } from '@/entities/Checkpoint';
+import type { RamChip } from '@/entities/RamChip';
+import { HackController } from '@/hack/HackController';
 import type { DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -29,6 +31,9 @@ export interface WorldGroups {
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  gates: Phaser.Physics.Arcade.StaticGroup;
+  phantoms: Phaser.Physics.Arcade.StaticGroup;
+  chips: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -52,6 +57,7 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  hack!: HackController;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -94,6 +100,9 @@ export class GameScene extends Phaser.Scene {
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
       checkpoints: this.physics.add.staticGroup(),
+      gates: this.physics.add.staticGroup(),
+      phantoms: this.physics.add.staticGroup(),
+      chips: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -104,6 +113,8 @@ export class GameScene extends Phaser.Scene {
       ? { x: checkpoint.x, y: checkpoint.y }
       : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+
+    this.hack = new HackController(this);
 
     this.setupCamera();
     this.setupCollisions();
@@ -124,6 +135,7 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
 
     this.events.once('shutdown', () => {
+      this.hack?.destroy();
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -133,12 +145,14 @@ export class GameScene extends Phaser.Scene {
   override update(time: number, delta: number): void {
     if (!this.level || !this.player) return;
 
-    // Live-tunable gravity.
-    this.physics.world.gravity.y = TUNING.gravity;
+    // Live-tunable gravity, scaled by FLOAT.
+    this.physics.world.gravity.y = TUNING.gravity * (this.hack?.gravityScale ?? 1);
 
     if (this.finished || this.dying) return;
 
     gameState.timeMs += delta;
+    this.hack?.update(delta);
+    this.hack?.tickPhantoms(time);
     this.player.update(time, delta);
     this.carryRiders();
 
@@ -164,11 +178,20 @@ export class GameScene extends Phaser.Scene {
       (_player, _platform) => !this.player.isDropping(this.time.now),
       this,
     );
+    this.physics.add.collider(
+      this.player,
+      this.groups.phantoms,
+      undefined,
+      (_player, _platform) => !this.player.isDropping(this.time.now),
+      this,
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, this.groups.gates);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.groups.gates);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
@@ -189,6 +212,10 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
       (object as Checkpoint).activate();
+    });
+
+    this.physics.add.overlap(this.player, this.groups.chips, (_p, object) => {
+      this.hack.tryCollectChip(object as RamChip);
     });
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
@@ -234,13 +261,15 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       const index = enemy.getData('specIndex') as number | undefined;
       if (typeof index === 'number') gameState.consume(index);
-      enemy.kill();
+      if (!enemy.onStomp()) return;
       player.bounce();
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
+
+    if (enemy.isFrozen) return;
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);

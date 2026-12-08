@@ -157,8 +157,8 @@ export class LevelManager {
     const objects = this.def.objects ?? [];
     for (let i = 0; i < objects.length; i++) {
       const spec = objects[i]!;
-      const isCheckpoint = spec.type === 'checkpoint';
-      if (gameState.isConsumed(i) && !isCheckpoint) continue;
+      const keepConsumed = spec.type === 'checkpoint';
+      if (gameState.isConsumed(i) && !keepConsumed) continue;
 
       const world = {
         ...spec,

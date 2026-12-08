@@ -61,15 +61,13 @@ export class HackController {
   }
 
   update(deltaMs: number): void {
+    const before = this.system.ram;
     const ended = this.system.update(deltaMs);
     for (const op of ended) {
       this.end(op);
       bus.emit('hack:ended', { op });
     }
-    if (ended.length > 0) this.emitRam();
-
-    // Flicker/regen UI
-    this.emitRam();
+    if (ended.length > 0 || this.system.ram !== before) this.emitRam();
   }
 
   destroy(): void {
@@ -137,6 +135,14 @@ export class HackController {
 
   private forPhantoms(fn: (p: Phantom) => void): void {
     for (const child of this.scene.groups.phantoms.getChildren()) fn(child as Phantom);
+  }
+
+  /** Keep phantom flicker in sync without relying on Arcade preUpdate. */
+  tickPhantoms(time: number): void {
+    for (const child of this.scene.groups.phantoms.getChildren()) {
+      const phantom = child as Phantom;
+      if (typeof phantom.tickFlicker === 'function') phantom.tickFlicker(time);
+    }
   }
 
   private forSpikes(fn: (s: Spikes) => void): void {

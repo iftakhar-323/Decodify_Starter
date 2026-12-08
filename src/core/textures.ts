@@ -27,6 +27,7 @@ export const TEX = {
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
   checkpoint: 'checkpoint',
+  ram: 'ram',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -223,6 +224,19 @@ function drawCheckpoint(ctx: Ctx): void {
   circle(ctx, 16, 8, 3);
   ctx.fillStyle = '#dbe7ff';
   ctx.fill();
+}
+
+function drawRam(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  rounded(ctx, 6, 8, 20, 16, 3);
+  ctx.fillStyle = '#2a9d8f';
+  ctx.fill();
+  ctx.fillStyle = '#7ef2d0';
+  ctx.fillRect(10, 12, 4, 8);
+  ctx.fillRect(16, 12, 4, 8);
+  ctx.fillRect(22, 12, 2, 8);
+  ctx.fillStyle = '#e8fff8';
+  ctx.fillRect(10, 12, 4, 2);
 }
 
 function drawGoal(ctx: Ctx): void {
@@ -453,6 +467,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.checkpoint, 32, 32, drawCheckpoint);
+  makeCanvas(scene, TEX.ram, 32, 32, drawRam);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);

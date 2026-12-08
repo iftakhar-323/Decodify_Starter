@@ -16,6 +16,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  private frozen = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -25,12 +26,37 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.body.setCollideWorldBounds(false);
   }
 
+  get isFrozen(): boolean {
+    return this.frozen;
+  }
+
+  setFrozen(on: boolean): void {
+    this.frozen = on;
+    if (on) {
+      this.body.setVelocityX(0);
+      this.setTint(0x7ec8ff);
+    } else if (this.alive) {
+      this.clearTint();
+    }
+  }
+
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
-    if (this.alive) this.tick(time, delta);
+    if (!this.alive) return;
+    if (this.frozen) {
+      this.body.setVelocityX(0);
+      return;
+    }
+    this.tick(time, delta);
   }
 
   protected abstract tick(time: number, delta: number): void;
+
+  /** Stomped: flatten, fade, then remove. Returns true when defeated. */
+  onStomp(): boolean {
+    this.kill();
+    return true;
+  }
 
   /** Stomped: flatten, fade, then remove. */
   kill(): void {

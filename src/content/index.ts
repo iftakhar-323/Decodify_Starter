@@ -1,9 +1,12 @@
 import { registerEntity } from '@/core/Registry';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { Gate } from '@/entities/Gate';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { Phantom } from '@/entities/Phantom';
+import { RamChip } from '@/entities/RamChip';
 import { Walker } from '@/entities/enemies/Walker';
 import { gameState } from '@/systems/GameState';
 
@@ -30,6 +33,14 @@ registerEntity('checkpoint', (scene, spec) => {
   const lit = index >= 0 && gameState.isConsumed(index);
   return new Checkpoint(scene, spec.x, spec.y, lit);
 });
+
+registerEntity('gate', (scene, spec) => new Gate(scene, spec.x, spec.y));
+
+registerEntity('phantom', (scene, spec) => {
+  return new Phantom(scene, spec.x, spec.y, Number(spec.w ?? 1));
+});
+
+registerEntity('ram', (scene, spec) => new RamChip(scene, spec.x, spec.y));
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 

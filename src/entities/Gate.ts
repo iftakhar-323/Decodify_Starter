@@ -4,7 +4,7 @@ import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 
 /** Vertical firewall beam. Cannot be jumped; `open()` dissolves it. */
-export class Gate extends Phaser.Physics.Arcade.Image {
+export class Gate extends Phaser.GameObjects.Container {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
   private opened = false;
@@ -13,22 +13,20 @@ export class Gate extends Phaser.Physics.Arcade.Image {
   constructor(scene: GameScene, x: number, y: number) {
     const height = y + GAME.TILE_SIZE / 2;
     const cy = height / 2;
-    super(scene, x, cy, '__DEFAULT');
+    super(scene, x, cy);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
 
-    this.setVisible(false);
     this.body.setSize(20, height);
+    this.body.setOffset(-10, -height / 2);
     this.body.updateFromGameObject();
     this.setDepth(DEPTH.hazards);
     scene.groups.gates.add(this);
 
-    const cols = 3;
-    for (let i = 0; i < cols; i++) {
-      const beam = scene.add
-        .rectangle(x - 6 + i * 6, cy, 4, height, 0xff4d6d, 0.55 - i * 0.1)
-        .setDepth(DEPTH.hazards);
+    for (let i = 0; i < 3; i++) {
+      const beam = scene.add.rectangle(-6 + i * 6, 0, 4, height, 0xff4d6d, 0.55 - i * 0.1);
       this.beams.push(beam);
+      this.add(beam);
     }
   }
 
@@ -44,7 +42,7 @@ export class Gate extends Phaser.Physics.Arcade.Image {
       alpha: 0,
       scaleX: 0.2,
       duration: 280,
-      onComplete: () => this.beams.forEach((b) => b.destroy()),
+      onComplete: () => this.destroy(),
     });
   }
 

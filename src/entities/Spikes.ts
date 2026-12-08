@@ -7,6 +7,8 @@ import type { GameScene } from '@/scenes/GameScene';
 export class Spikes extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
+  private armed = true;
+
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.spike);
     scene.add.existing(this);
@@ -17,5 +19,16 @@ export class Spikes extends Phaser.Physics.Arcade.Image {
     this.body.setSize(28, 15);
     this.body.setOffset(2, 15);
     scene.groups.hazards.add(this);
+  }
+
+  setArmed(on: boolean): void {
+    this.armed = on;
+    this.body.enable = on;
+    this.setScale(1, on ? 1 : 0.25);
+    this.setAlpha(on ? 1 : 0.35);
+  }
+
+  get isArmed(): boolean {
+    return this.armed;
   }
 }
