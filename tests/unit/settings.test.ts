@@ -40,4 +40,24 @@ describe('Settings', () => {
     settings.toggle('muted');
     expect(settings.get('muted')).toBe(true);
   });
+
+  it('clamps, steps and persists volumes and speed', () => {
+    const storage = memoryStorage();
+    const settings = new Settings(storage);
+    expect(settings.level('music')).toBe(7);
+    for (let i = 0; i < 20; i++) settings.nudge('music', -1);
+    expect(settings.level('music')).toBe(0);
+    settings.nudge('speed', 1);
+    expect(settings.level('speed')).toBe(100);
+    expect(new Settings(storage).level('music')).toBe(0);
+  });
+
+  it('keeps old saves and repairs bad numbers', () => {
+    const storage = memoryStorage();
+    storage.setItem('decodify.settings.v1', '{"assist":true,"music":"loud","speed":5}');
+    const settings = new Settings(storage);
+    expect(settings.get('assist')).toBe(true);
+    expect(settings.level('music')).toBe(7);
+    expect(settings.level('speed')).toBe(60);
+  });
 });

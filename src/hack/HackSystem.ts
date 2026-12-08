@@ -64,6 +64,11 @@ export class HackSystem {
     return this.timers[op] ?? 0;
   }
 
+  /** 0 to 1: how far the next RAM block has refilled. */
+  get regenProgress(): number {
+    return this._ram >= RAM_MAX ? 0 : this.regenAcc / RAM_REGEN_MS;
+  }
+
   addRam(): void {
     this._ram = Math.min(RAM_MAX, this._ram + 1);
   }

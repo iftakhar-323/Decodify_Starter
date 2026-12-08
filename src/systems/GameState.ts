@@ -6,8 +6,12 @@ import type { Checkpoint, DeathRecord } from '@/types';
  * Run state that must survive a scene restart: lives, coins, score,
  * checkpoints and fair restart accounting.
  */
+export const MAX_LIVES = 3;
+/** Every this many coins in a run restores one heart. */
+export const COINS_PER_HEART = 15;
+
 class GameState {
-  lives = 3;
+  lives = MAX_LIVES;
   /** Coins collected across the whole run (shown in the HUD). */
   coins = 0;
   score = 0;
@@ -21,12 +25,15 @@ class GameState {
   hacks = 0;
   timeMs = 0;
 
+  /** Highest coin milestone already paid, so respawning cannot farm hearts. */
+  private heartsPaid = 0;
   private entryCoins = 0;
   private entryScore = 0;
   private consumed = new Set<number>();
 
   startRun(levelId: string): void {
-    this.lives = 3;
+    this.heartsPaid = 0;
+    this.lives = MAX_LIVES;
     this.coins = 0;
     this.score = 0;
     this.startLevel(levelId);
@@ -99,6 +106,19 @@ class GameState {
     this.levelCoins += 1;
     this.addScore(10);
     bus.emit('coins:changed', { coins: this.coins });
+    this.payHeart();
+  }
+
+  private payHeart(): void {
+    const earned = Math.floor(this.coins / COINS_PER_HEART);
+    if (earned <= this.heartsPaid) return;
+    // Wait for a missing heart instead of wasting the reward at full health.
+    if (this.lives >= MAX_LIVES) return;
+    this.heartsPaid = earned;
+    this.lives += 1;
+    bus.emit('sfx', { name: 'heart' });
+    bus.emit('lives:changed', { lives: this.lives });
+    bus.emit('toast', { text: `${COINS_PER_HEART} coins: one heart restored` });
   }
 
   addScore(points: number): void {
@@ -118,7 +138,8 @@ class GameState {
   }
 
   reset(): void {
-    this.lives = 3;
+    this.heartsPaid = 0;
+    this.lives = MAX_LIVES;
     this.coins = 0;
     this.score = 0;
     this.levelCoins = 0;

@@ -6,7 +6,22 @@ export type SettingKey = 'muted' | 'assist' | 'reducedMotion';
 
 const STORAGE_KEY = 'decodify.settings.v1';
 
-type SettingsData = Record<SettingKey, boolean>;
+/** Stepped settings with their limits. Volumes are 0 to 10; speed is percent. */
+export const LEVELS = {
+  music: { min: 0, max: 10, step: 1, initial: 7 },
+  sfx: { min: 0, max: 10, step: 1, initial: 7 },
+  speed: { min: 60, max: 100, step: 10, initial: 100 },
+} as const;
+export type LevelKey = keyof typeof LEVELS;
+
+type SettingsData = Record<SettingKey, boolean> & Record<LevelKey, number>;
+
+function readLevel(key: LevelKey, value: unknown): number {
+  const { min, max, initial } = LEVELS[key];
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : initial;
+}
 
 function defaultReducedMotion(): boolean {
   try {
@@ -22,6 +37,9 @@ function defaults(): SettingsData {
     muted: false,
     assist: false,
     reducedMotion: defaultReducedMotion(),
+    music: LEVELS.music.initial,
+    sfx: LEVELS.sfx.initial,
+    speed: LEVELS.speed.initial,
   };
 }
 
@@ -54,6 +72,9 @@ export class Settings {
         assist: Boolean(parsed.assist),
         reducedMotion:
           typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : base.reducedMotion,
+        music: readLevel('music', parsed.music),
+        sfx: readLevel('sfx', parsed.sfx),
+        speed: readLevel('speed', parsed.speed),
       };
     } catch {
       return base;
@@ -70,6 +91,17 @@ export class Settings {
   }
 
   get(key: SettingKey): boolean {
+    return this.data[key];
+  }
+
+  level(key: LevelKey): number {
+    return this.data[key];
+  }
+
+  /** Move a stepped setting by one step, staying inside its limits. */
+  nudge(key: LevelKey, direction: 1 | -1): number {
+    this.data[key] = readLevel(key, this.data[key] + LEVELS[key].step * direction);
+    this.persist();
     return this.data[key];
   }
 

@@ -1,8 +1,11 @@
 import { bus } from '@/core/EventBus';
-import { settings } from '@/systems/Settings';
+import { LEVELS, settings } from '@/systems/Settings';
 import type { SfxName } from '@/types';
 
 type ThemeName = 'default' | 'core';
+
+/** Pitch ratios for I, vi, IV, V. */
+const PROGRESSION = [1, 0.841, 1.335, 1.498];
 
 class SynthEngine {
   private ctx: AudioContext | null = null;
@@ -51,7 +54,8 @@ class SynthEngine {
 
   private musicLevel(): number {
     if (settings.get('muted')) return 0;
-    return this.paused ? 0.09 : 0.18;
+    const volume = settings.level('music') / LEVELS.music.initial;
+    return (this.paused ? 0.09 : 0.18) * volume;
   }
 
   private unlock = (): void => {
@@ -80,20 +84,25 @@ class SynthEngine {
   }
 
   private playSfx(name: SfxName): void {
-    if (settings.get('muted')) return;
+    const volume = settings.level('sfx') / LEVELS.sfx.initial;
+    if (settings.get('muted') || volume === 0) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const now = ctx.currentTime;
     const env = ctx.createGain();
-    env.connect(ctx.destination);
+    const out = ctx.createGain();
+    // Key ticks and menu moves are frequent, so they stay quiet.
+    out.gain.value = volume * (name === 'key' || name === 'select' ? 0.3 : 1);
+    out.connect(ctx.destination);
+    env.connect(out);
     env.gain.setValueAtTime(0.0001, now);
 
     const osc = ctx.createOscillator();
     osc.connect(env);
 
     // The victory jingle has three notes, so it needs a longer envelope.
-    const end = now + (name === 'win' ? 0.45 : 0.18);
+    const end = now + (name === 'win' ? 0.45 : name === 'key' ? 0.04 : 0.18);
     env.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
@@ -142,6 +151,19 @@ class SynthEngine {
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.setValueAtTime(660, now + 0.08);
         break;
+      case 'key':
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(900 + Math.random() * 500, now);
+        break;
+      case 'select':
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620, now);
+        break;
+      case 'heart':
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(784, now + 0.08);
+        break;
       case 'win': {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(523, now);
@@ -169,6 +191,8 @@ class SynthEngine {
       const c = this.ctx;
       if (!c || !this.musicGain) return;
       const step = this.musicStep % 8;
+      // One chord per bar, so the loop takes four bars to repeat.
+      const chord = PROGRESSION[Math.floor(this.musicStep / 8) % PROGRESSION.length] ?? 1;
       this.musicStep += 1;
       const now = c.currentTime;
       const play = (freq: number, type: OscillatorType, level: number, dur: number) => {
@@ -185,8 +209,8 @@ class SynthEngine {
         o.start(now);
         o.stop(now + dur + 0.02);
       };
-      play(bass[step] ?? 0, 'sine', 0.12, 0.14);
-      play(arp[step] ?? 0, 'triangle', 0.06, 0.12);
+      play((bass[step] ?? 0) * chord, 'sine', 0.12, 0.14);
+      play((arp[step] ?? 0) * chord, 'triangle', 0.06, 0.12);
       this.musicGain.gain.value = this.musicLevel();
     }, interval);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeRun } from '@/utils/grade';
+import { gradeRun, nextGradeTip } from '@/utils/grade';
 
 describe('gradeRun', () => {
   it('awards S for zero deaths and 90% coins', () => {
@@ -31,5 +31,16 @@ describe('gradeRun', () => {
     expect(gradeRun({ deaths: 1, coins: 5, totalCoins: 10 })).toBe('B');
     expect(gradeRun({ deaths: 3, coins: 10, totalCoins: 10 })).toBe('B');
     expect(gradeRun({ deaths: 4, coins: 0, totalCoins: 0 })).toBe('C');
+  });
+});
+
+describe('nextGradeTip', () => {
+  it('names exactly what is missing', () => {
+    expect(nextGradeTip({ deaths: 0, coins: 20, totalCoins: 20 })).toContain('Flawless');
+    expect(nextGradeTip({ deaths: 1, coins: 12, totalCoins: 20 })).toBe(
+      'For S: no deaths and 6 more coins',
+    );
+    expect(nextGradeTip({ deaths: 0, coins: 4, totalCoins: 20 })).toBe('For A: 8 more coins');
+    expect(nextGradeTip({ deaths: 9, coins: 0, totalCoins: 20 })).toBe('For B: 3 or fewer deaths');
   });
 });

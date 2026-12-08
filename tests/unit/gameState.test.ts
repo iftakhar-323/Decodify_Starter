@@ -54,4 +54,24 @@ describe('gameState run accounting', () => {
     expect(gameState.deathLog).toEqual([]);
     expect(gameState.deaths).toBe(0);
   });
+
+  it('15 coins restore one lost heart, and respawning cannot farm it', () => {
+    gameState.loseLife();
+    gameState.setCheckpoint(0, 0);
+    for (let i = 0; i < 15; i++) gameState.addCoin();
+    expect(gameState.lives).toBe(3);
+
+    gameState.loseLife();
+    gameState.respawn();
+    for (let i = 0; i < 15; i++) gameState.addCoin();
+    expect(gameState.lives).toBe(2);
+  });
+
+  it('keeps the heart for later when health is full', () => {
+    for (let i = 0; i < 15; i++) gameState.addCoin();
+    expect(gameState.lives).toBe(3);
+    gameState.loseLife();
+    gameState.addCoin();
+    expect(gameState.lives).toBe(3);
+  });
 });
