@@ -35,6 +35,7 @@ export const TEX = {
   fragment: 'fragment',
   firewall: 'firewall',
   halo: 'halo',
+  pit: 'pit',
   vignette: 'vignette',
 } as const;
 
@@ -543,6 +544,14 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.leak, 32, 32, drawLeak);
   makeCanvas(scene, TEX.tracer, 32, 32, drawTracer);
   makeCanvas(scene, TEX.fragment, 32, 32, drawFragment);
+  makeCanvas(scene, TEX.pit, 8, 64, (ctx) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 64);
+    gradient.addColorStop(0, 'rgba(11, 18, 32, 0.6)');
+    gradient.addColorStop(0.5, 'rgba(11, 18, 32, 0.95)');
+    gradient.addColorStop(1, 'rgba(5, 8, 15, 1)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 8, 64);
+  });
   makeCanvas(scene, TEX.halo, 64, 64, (ctx) => {
     const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
     gradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)');

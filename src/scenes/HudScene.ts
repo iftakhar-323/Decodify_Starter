@@ -101,14 +101,14 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, 92, '', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#ffffff',
         backgroundColor: '#0b1220cc',
         padding: { x: 14, y: 8 },
         align: 'center',
-        wordWrap: { width: 620 },
+        wordWrap: { width: 520 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -117,7 +117,13 @@ export class HudScene extends Phaser.Scene {
     this.hackBars.clear();
     this.patchLabel = '';
     this.patchText = this.add
-      .text(GAME.WIDTH - 125, 64, '', { fontFamily: GAME.MONO, fontSize: '10px', color: '#ffe9a8' })
+      .text(GAME.WIDTH - 125, 64, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#ffe9a8',
+        stroke: '#0b1220',
+        strokeThickness: 4,
+      })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
     this.patchFill = this.add
@@ -218,8 +224,10 @@ export class HudScene extends Phaser.Scene {
     const label = this.add
       .text(GAME.WIDTH - 125, y, HACK_INFO[op].label, {
         fontFamily: GAME.MONO,
-        fontSize: '10px',
+        fontSize: '11px',
         color: '#dbe7ff',
+        stroke: '#0b1220',
+        strokeThickness: 4,
       })
       .setOrigin(1, 0.5)
       .setScrollFactor(0)

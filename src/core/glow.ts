@@ -17,7 +17,8 @@ export function addGlow(object: Glowable, colour: number, size = 72, alpha = 0.5
     .setDepth(object.depth - 0.1);
 
   const follow = (): void => {
-    halo.setPosition(object.x, object.y).setAlpha(alpha * object.alpha);
+    const centre = object.getCenter();
+    halo.setPosition(centre.x, centre.y).setAlpha(alpha * object.alpha);
   };
   follow();
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);

@@ -6,6 +6,7 @@ You record; this is the shot list and VO.
 
 - Boot into 1-1 (or jump to a gate with U → 2-1 if tighter).
 - Press **E**, type a full sentence like `make the floor real` or `open that firewall`, show the world change (bridge/open).
+- Then type `make me giant` and walk straight through an enemy.
 - VO: “Decodify — hack the game from the inside.”
 
 No logo bumper first.
@@ -27,8 +28,9 @@ No logo bumper first.
 ## 3:20–4:20 — AI, then offline
 
 - With gateway: type free text (`those purple things scare me`) → FREEZE + ROOT line.
+- Type `get these things off me and get me up there` → FREEZE and FLOAT from one sentence.
 - Stop gateway / no `.env.local`: same text fails gracefully; press **1** or type `freeze` — still works.
-- VO: “The model only picks an op. The game owns the rules.”
+- VO: “The model only writes a tiny program. The game checks it and owns the rules.”
 
 ## 4:20–4:45 — What makes it different
 

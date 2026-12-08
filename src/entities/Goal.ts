@@ -18,6 +18,9 @@ export class Goal extends Phaser.Physics.Arcade.Image {
     this.setDepth(DEPTH.items);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
+    // The trigger reaches the top of the map, so nobody can jump over the exit.
+    this.body.setSize(this.width, this.y, false);
+    this.body.setOffset(0, this.height - this.y);
     addGlow(this, 0xffd166, 130, 0.35);
 
     scene.tweens.add({

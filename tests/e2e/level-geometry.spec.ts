@@ -58,3 +58,29 @@ test('jumping over a checkpoint still saves it', async ({ page }) => {
   });
   expect(Math.round(spawnX / 32)).toBeGreaterThan(27);
 });
+
+test('jumping high over the goal still finishes the level', async ({ page }) => {
+  await startLevel(page, '1');
+  await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    scene.player.body.reset(scene.level.goal.x, 5 * 32);
+  });
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    null,
+    { timeout: 8000 },
+  );
+});
+
+test('the hero cannot walk off the left end of the map', async ({ page }) => {
+  await startLevel(page, '1');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('ArrowLeft');
+  const hero = await page.evaluate(() => {
+    const { player } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    return { left: player.body.left as number, dead: player.dead as boolean };
+  });
+  expect(hero.left).toBeGreaterThanOrEqual(0);
+  expect(hero.dead).toBe(false);
+});

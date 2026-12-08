@@ -1,6 +1,7 @@
 import type { RunResult } from '@/types';
 
-export const DEBRIEF_MAX_LENGTH = 90;
+/** Longest line that fits the result panel. */
+export const DEBRIEF_MAX_LENGTH = 64;
 
 /** ROOT's offline comment on a run. The first matching rule wins. */
 export function authoredDebrief(result: RunResult): string {

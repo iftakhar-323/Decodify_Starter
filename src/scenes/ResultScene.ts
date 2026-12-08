@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { aiDebrief } from '@/ai/interpret';
 import { authoredDebrief } from '@/hack/debrief';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { resolveTheme } from '@/config/theme';
+import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel, WORLDS } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -32,10 +34,10 @@ export class ResultScene extends Phaser.Scene {
     const grade = complete ? gradeRun({ deaths, coins: data.coins, totalCoins }) : null;
     const timeLabel = data.timeMs !== undefined ? formatRunTime(data.timeMs) : formatRunTime(0);
 
+    createBackground(this, resolveTheme(complete ? 'circuit' : 'core'), GAME.WIDTH);
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
-      .setOrigin(0)
-      .setDepth(DEPTH.background);
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 620, GAME.HEIGHT, 0x0b1220, 0.82)
+      .setDepth(DEPTH.tiles);
 
     this.add
       .text(GAME.WIDTH / 2, 64, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
@@ -76,7 +78,7 @@ export class ResultScene extends Phaser.Scene {
           `Hacks used        ${hacks}`,
           `Level coins       ${data.coins} / ${totalCoins}`,
           `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
+          `Source fragment   ${save.hasFragment(data.levelId) ? '◆ found' : '◇ still hidden'}`,
         ]
       : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
 
@@ -96,7 +98,7 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          338,
+          334,
           `best on this level   ${best.coins} coins  ·  ${best.score} pts${bestTime}`,
           {
             fontFamily: GAME.MONO,
@@ -109,7 +111,7 @@ export class ResultScene extends Phaser.Scene {
     }
 
     const debrief = this.add
-      .text(GAME.WIDTH / 2, complete ? 358 : 270, `ROOT: ${authoredDebrief(data)}`, {
+      .text(GAME.WIDTH / 2, complete ? 356 : 270, `ROOT: ${authoredDebrief(data)}`, {
         fontFamily: GAME.MONO,
         fontSize: '14px',
         color: '#7ef2d0',
@@ -182,7 +184,9 @@ export class ResultScene extends Phaser.Scene {
         GAME.HEIGHT - 26,
         complete && next
           ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
+          : complete
+            ? 'ENTER / ESC  level select      R  retry'
+            : 'ENTER / R  try again      ESC  level select',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
@@ -190,7 +194,8 @@ export class ResultScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (complete && next) this.startNext(next.id);
-      else this.toSelect();
+      else if (complete) this.toSelect();
+      else this.retry();
     });
     this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
     this.input.keyboard?.on('keydown-R', () => this.retry());

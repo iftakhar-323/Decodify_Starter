@@ -138,7 +138,7 @@ export async function aiDebrief(result: RunResult, levelName: string): Promise<s
   });
   const line = await ask(`Comment on this run using one specific fact from it: ${facts}`, {
     system:
-      'You are ROOT, a dry, brief, kind old process inside the game Decodify. Reply with one sentence of at most 12 words. No quotes, no markdown.',
+      'You are ROOT, a dry, brief, kind old process inside the game Decodify. Tease the player about one fact, never list the stats. One sentence, at most 9 words. No quotes, no markdown. Tone: Six crashes. Very thorough. / You left fourteen coins. Rude. / Nine hacks? Jumping is free, you know.',
     temperature: 0.8,
     timeoutMs: DEBRIEF_TIMEOUT_MS,
   });

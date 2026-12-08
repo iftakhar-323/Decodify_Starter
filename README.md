@@ -2,6 +2,8 @@
 
 *You are BIT, a stray process inside a broken game. You cannot fix it by jumping. Press E and hack it.*
 
+![Giant BIT after typing make me giant](docs/media/giant-bit.png)
+
 ## Judge quick start
 
 ```bash
@@ -11,7 +13,8 @@ npm run dev
 
 1. Press **Enter** twice to reach Level 1-1.
 2. Walk right, talk to ROOT, press **E**, type `open` (or press **3**).
-3. On Level Select, **U** unlocks every level.
+3. Press **E** again and type a sentence: `make me giant`, or `slow the enemies and let me fly`.
+4. On Level Select, **U** unlocks every level. Try 2-3 for the Tracer chase.
 
 No `.env.local` needed. The full game plays offline.
 
@@ -19,11 +22,13 @@ No `.env.local` needed. The full game plays offline.
 
 - **Five levels** across Meadow World and Corrupted Kernel (circuit / cave / core themes).
 - **Hack terminal** (`E`): FREEZE, BRIDGE, OPEN, FLOAT, DISARM with RAM cost and regen.
+- **Live patches:** `make me giant`, `make me fast`, `slow the enemies`, or risk `make enemies giant` (3x points) and `make enemies fast` (2x points).
+- **Two-step programs:** join two commands with `and` or `then`. If a program cannot finish, nothing runs and no RAM is spent.
 - **World objects:** gates, phantom bridges, RAM chips, checkpoints, source fragments.
 - **Original enemies:** Leak (swells) and Tracer (replays your path).
 - **Fair run state:** checkpoints, no coin farming on `R`, death accounting for grades.
 - **Accessibility:** mute (`M`), Assist (lives), reduced motion; synthesised SFX/music.
-- **Optional AI:** free-text → one of five ops + a ROOT line; offline parser always works.
+- **Optional AI:** free text becomes a checked program of one or two steps plus a ROOT line. ROOT also comments on each finished run. The offline parser always works.
 
 ## Starter bugs we fixed
 
@@ -32,6 +37,8 @@ No `.env.local` needed. The full game plays offline.
 - **B3/B4** Coin farming and `R` during death → restart snapshots + ignore `R` while dying.
 - **B5** Down/S drop-through → timed drop + one-way process callback.
 - **C1–C7** Extra confirm keys, toast timers, pause jump leak, `nextLevel` vs runtime levels, per-theme tiles.
+- **Map edges:** the goal could be jumped over and the hero could fall off either end of a level. The goal trigger now reaches the top of the map, and both ends have walls.
+- **Wall seams:** solid tiles are merged vertically, so tall walls can be climbed while holding toward them.
 
 ## Controls
 
@@ -51,16 +58,18 @@ Touch: on-screen pad + **HACK** button.
 
 ## AI (optional)
 
-- **Model decides:** which of the five hacks you meant, plus a short ROOT line.
+- **Model decides:** which steps you meant (5 hacks, 5 patches, at most 2 steps), plus a short ROOT line.
+- **Guard:** replies must match a strict shape. Unknown steps, long lines or a third step are rejected, so the model cannot invent powers.
 - **Game guarantees:** cost, range, duration, and that every hack works with the local parser when AI is off or fails.
-- **Setup:** see `.env.example`. Prefer server-side `AI_API_KEY` with `VITE_AI_BASE_URL=/llm/v1`. Never put keys in `src/`.
+- **Setup:** see `.env.example`. Prefer server-side `AI_API_KEY` with `VITE_AI_BASE_URL=/llm/v1`. Never put keys in `src/`. Both OpenAI-style (`/chat/completions`) and Anthropic-style (`/messages`, set `VITE_AI_FORMAT=anthropic`) gateways work.
+- **Where it runs:** the key lives in the Vite dev server's proxy, so live AI works with `npm run dev`. A static build plays in offline mode unless you host your own proxy.
 - **Offline:** title shows `AI: offline mode (all hacks work)`. Unknown free text shows a help toast; keyed hacks still run.
 
 ## Credits
 
 All art and audio are generated in code (canvas textures + WebAudio synth). No external asset packs.
 
-Built with Phaser 3.90, TypeScript, Vite, Vitest, and Playwright. AI coding tools used: Cursor (Composer).
+Built with Phaser 3.90, TypeScript, Vite, Vitest, and Playwright. AI coding tools used: Cursor (Composer) and Claude Code.
 
 ## Scripts
 

@@ -54,10 +54,12 @@ export class LevelManager {
 
   build(): void {
     this.buildTiles();
+    this.shadePits();
     this.buildBodies();
     this.spawnObjects();
 
-    this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
+    // Walls at both ends of the map only: pits and tall jumps stay open.
+    this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx, true, true, false, false);
   }
 
   /** Tile coordinates -> centre of that tile, in pixels. */
@@ -107,6 +109,30 @@ export class LevelManager {
             break;
         }
       }
+    }
+  }
+
+  /** Darken gaps in the floor, so they never look like ground behind the tiles. */
+  private shadePits(): void {
+    const bottom = this.heightTiles - 1;
+    const surface = (x: number): number => {
+      let y = bottom;
+      while (y > 0 && this.kindAt(x, y - 1) === 'solid') y -= 1;
+      return y;
+    };
+
+    for (let x = 0; x < this.widthTiles; x++) {
+      if (this.kindAt(x, bottom) === 'solid') continue;
+      const start = x;
+      while (x + 1 < this.widthTiles && this.kindAt(x + 1, bottom) !== 'solid') x += 1;
+      // Start at the lower edge of the pit, so shade never floats above ground.
+      const edges = [start - 1, x + 1].filter((c) => c >= 0 && c < this.widthTiles).map(surface);
+      const top = (edges.length > 0 ? Math.max(...edges) : bottom) * this.tileSize;
+      this.scene.add
+        .image(start * this.tileSize, top, TEX.pit)
+        .setOrigin(0)
+        .setDisplaySize((x - start + 1) * this.tileSize, Math.max(this.heightPx, GAME.HEIGHT) - top)
+        .setDepth(DEPTH.tiles - 1);
     }
   }
 
