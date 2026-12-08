@@ -204,9 +204,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else this.clearTint();
   }
 
+  private squash?: Phaser.Tweens.Tween;
+
   private landSquash(): void {
     if (settings.get('reducedMotion')) return;
-    this.scene.tweens.add({
+    // Restart from the true size, or a quick second landing keeps the squash.
+    this.squash?.stop();
+    this.setScale(1);
+    this.squash = this.scene.tweens.add({
       targets: this,
       scaleY: 0.82,
       scaleX: 1.08,

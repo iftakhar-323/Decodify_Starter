@@ -88,7 +88,7 @@ export class TitleScene extends Phaser.Scene {
     const centerX = GAME.WIDTH / 2;
 
     const title = this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, 120, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
@@ -113,8 +113,10 @@ export class TitleScene extends Phaser.Scene {
     this.add
       .text(centerX, 188, 'hack the game from the inside', {
         fontFamily: GAME.FONT,
-        fontSize: '17px',
-        color: '#c9f4ff',
+        fontSize: '22px',
+        color: '#ffffff',
+        stroke: '#1b2430',
+        strokeThickness: 5,
       })
       .setOrigin(0.5);
 
@@ -123,10 +125,12 @@ export class TitleScene extends Phaser.Scene {
       : 'AI: offline mode (all hacks work)';
 
     this.add
-      .text(centerX, 214, aiLine, {
+      .text(centerX, 220, aiLine, {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
+        fontSize: '14px',
         color: '#eaf3ff',
+        stroke: '#1b2430',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 

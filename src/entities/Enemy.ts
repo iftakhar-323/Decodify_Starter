@@ -14,6 +14,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   alive = true;
   points = 100;
+  /** Shown in crash messages. */
+  label = 'Walker';
   /** How fast the enemy patrols, px/s. */
   speed = 60;
   private frozen = false;

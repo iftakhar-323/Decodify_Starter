@@ -18,6 +18,7 @@ export class PauseScene extends Phaser.Scene {
     this.levelId = data.levelId ?? '1-1';
     input.clearTransient();
     synth.setPaused(true);
+    this.scene.bringToTop();
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
@@ -40,9 +41,9 @@ export class PauseScene extends Phaser.Scene {
     new Button(this, GAME.WIDTH / 2, 188, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
-    });
-    new Button(this, GAME.WIDTH / 2, 242, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 296, 'Quit to level select', { onClick: () => this.quit() });
+    }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 242, 'Restart level', { onClick: () => this.restart() }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 296, 'Quit to level select', { onClick: () => this.quit() }).setDepth(DEPTH.overlay);
 
     this.addSettingToggle('muted', 354, 'Sound');
     this.addSettingToggle('assist', 402, 'Assist');

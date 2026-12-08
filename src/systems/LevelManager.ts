@@ -115,44 +115,63 @@ export class LevelManager {
   /**
    * One body per contiguous run of tiles, not one per tile. Fewer bodies means
    * fewer collision checks and no "catching" on seams between tiles.
+   *
+   * Solid runs with the same columns in consecutive rows become one tall body.
+   * Otherwise a hero pushing against a wall while rising bumps their head on
+   * the seam between two rows, and tall walls cannot be climbed.
    */
   private buildBodies(): void {
-    for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
-    }
-  }
+    let open: Array<{ start: number; end: number; top: number }> = [];
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
-    let runStart = -1;
+    for (let y = 0; y <= this.heightTiles; y++) {
+      const runs = this.runsInRow(y, 'solid');
+      const next: typeof open = [];
+      for (const run of runs) {
+        const above = open.find((r) => r.start === run.start && r.end === run.end);
+        next.push({ ...run, top: above?.top ?? y });
+      }
+      for (const run of open) {
+        const continues = runs.some((r) => r.start === run.start && r.end === run.end);
+        if (!continues) this.solids.add(this.makeBody(run.start, run.end, run.top, y));
+      }
+      open = next;
 
-    const close = (endExclusive: number) => {
-      if (runStart < 0) return;
-      const count = endExclusive - runStart;
-      const width = count * this.tileSize;
-      const cx = runStart * this.tileSize + width / 2;
-      const cy = y * this.tileSize + this.tileSize / 2;
-
-      const rect = this.scene.add.rectangle(cx, cy, width, this.tileSize, 0x000000, 0);
-      this.scene.physics.add.existing(rect, true);
-      const body = rect.body as Phaser.Physics.Arcade.StaticBody;
-      if (oneWay) {
+      for (const run of this.runsInRow(y, 'oneway')) {
+        const rect = this.makeBody(run.start, run.end, y, y + 1);
         // Only the top face collides: jump up through it, stand on top.
+        const body = rect.body as Phaser.Physics.Arcade.StaticBody;
         body.checkCollision.down = false;
         body.checkCollision.left = false;
         body.checkCollision.right = false;
         this.oneways.add(rect);
-      } else {
-        this.solids.add(rect);
       }
-      runStart = -1;
-    };
+    }
+  }
 
+  /** Contiguous columns of one tile kind; `end` is exclusive. */
+  private runsInRow(y: number, kind: TileKind): Array<{ start: number; end: number }> {
+    const runs: Array<{ start: number; end: number }> = [];
+    let start = -1;
     for (let x = 0; x <= this.widthTiles; x++) {
       const matches = x < this.widthTiles && this.kindAt(x, y) === kind;
-      if (matches && runStart < 0) runStart = x;
-      if (!matches) close(x);
+      if (matches && start < 0) start = x;
+      if (!matches && start >= 0) {
+        runs.push({ start, end: x });
+        start = -1;
+      }
     }
+    return runs;
+  }
+
+  /** Static body covering columns [x0, x1) and rows [y0, y1). */
+  private makeBody(x0: number, x1: number, y0: number, y1: number): Phaser.GameObjects.Rectangle {
+    const width = (x1 - x0) * this.tileSize;
+    const height = (y1 - y0) * this.tileSize;
+    const cx = x0 * this.tileSize + width / 2;
+    const cy = y0 * this.tileSize + height / 2;
+    const rect = this.scene.add.rectangle(cx, cy, width, height, 0x000000, 0);
+    this.scene.physics.add.existing(rect, true);
+    return rect;
   }
 
   private spawnObjects(): void {

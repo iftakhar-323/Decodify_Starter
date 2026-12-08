@@ -49,7 +49,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
-        color: '#e6f0ff',
+        color: '#ffffff',
+        stroke: '#1b2430',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 

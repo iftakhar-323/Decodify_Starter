@@ -17,8 +17,10 @@ export class Checkpoint extends Phaser.Physics.Arcade.Image {
     scene.physics.add.existing(this, true);
 
     this.setDepth(DEPTH.items);
-    this.body.setSize(16, 28);
-    this.body.setOffset(8, 2);
+    // The trigger reaches the top of the map, so jumping over the antenna
+    // still saves.
+    this.body.setSize(16, y + this.height / 2, false);
+    this.body.setOffset(8, -(y - this.height / 2));
     scene.groups.checkpoints.add(this);
 
     if (alreadyLit) this.lightUp();

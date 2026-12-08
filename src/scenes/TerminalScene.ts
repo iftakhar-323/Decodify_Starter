@@ -41,7 +41,7 @@ export class TerminalScene extends Phaser.Scene {
 
     const panelY = GAME.HEIGHT - 150;
     this.add
-      .rectangle(GAME.WIDTH / 2, panelY + 60, 860, 130, 0x0b1220, 0.94)
+      .rectangle(GAME.WIDTH / 2, panelY + 66, 860, 142, 0x0b1220, 0.94)
       .setStrokeStyle(2, 0x7ef2d0, 0.45)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay);

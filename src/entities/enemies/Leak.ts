@@ -15,6 +15,7 @@ export class Leak extends Enemy {
     this.body.setOffset(4, 6);
     this.speed = 40;
     this.points = 150;
+    this.label = 'Leak';
     scene.groups.enemies.add(this);
   }
 

@@ -326,7 +326,7 @@ export class GameScene extends Phaser.Scene {
     const alive = gameState.loseLife();
     if (!alive) {
       gameState.deaths += 1;
-      this.beginFatalDeath('enemy', false);
+      this.beginFatalDeath('enemy', false, 'Tracer');
     }
   }
 
@@ -365,7 +365,7 @@ export class GameScene extends Phaser.Scene {
     const alive = gameState.loseLife();
     if (!alive) {
       gameState.deaths += 1;
-      this.beginFatalDeath('enemy', false);
+      this.beginFatalDeath('enemy', false, enemy.label);
     }
   }
 

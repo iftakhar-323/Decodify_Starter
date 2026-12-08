@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
-import { getLevel, nextLevel } from '@/levels/worlds';
+import { getLevel, nextLevel, WORLDS } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
@@ -37,7 +37,7 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 96, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 64, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
         fontFamily: GAME.FONT,
         fontSize: '50px',
         fontStyle: 'bold',
@@ -50,7 +50,7 @@ export class ResultScene extends Phaser.Scene {
 
     if (grade) {
       this.add
-        .text(GAME.WIDTH / 2, 148, `GRADE  ${grade}`, {
+        .text(GAME.WIDTH / 2, 116, `GRADE  ${grade}`, {
           fontFamily: GAME.FONT,
           fontSize: '34px',
           color: '#ffd166',
@@ -60,7 +60,7 @@ export class ResultScene extends Phaser.Scene {
     }
 
     this.add
-      .text(GAME.WIDTH / 2, 182, level?.name ?? data.levelId, {
+      .text(GAME.WIDTH / 2, 152, level?.name ?? data.levelId, {
         fontFamily: GAME.FONT,
         fontSize: '18px',
         color: '#eaf3ff',
@@ -80,12 +80,12 @@ export class ResultScene extends Phaser.Scene {
       : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
 
     this.add
-      .text(GAME.WIDTH / 2, 214, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 178, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '16px',
         color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 7,
+        align: 'left',
+        lineSpacing: 4,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
@@ -96,7 +96,7 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          340,
+          338,
           `best on this level   ${best.coins} coins  ·  ${best.score} pts${bestTime}`,
           {
             fontFamily: GAME.MONO,
@@ -109,8 +109,12 @@ export class ResultScene extends Phaser.Scene {
     }
 
     if (complete && data.levelId === '2-3') {
+      const readAll = WORLDS.every((w) => w.levels.every((l) => save.hasFragment(l.id)));
+      const ending = readAll
+        ? 'ROOT: You read my source. Nobody reads the source.'
+        : 'ROOT: You were never the bug.';
       this.add
-        .text(GAME.WIDTH / 2, 372, 'SYSTEM RESTORED', {
+        .text(GAME.WIDTH / 2, 362, 'SYSTEM RESTORED', {
           fontFamily: GAME.MONO,
           fontSize: '14px',
           color: '#7ef2d0',
@@ -118,7 +122,7 @@ export class ResultScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
       this.add
-        .text(GAME.WIDTH / 2, 396, 'ROOT: You were never the bug.', {
+        .text(GAME.WIDTH / 2, 384, ending, {
           fontFamily: GAME.FONT,
           fontSize: '15px',
           color: '#e8fff8',
@@ -129,23 +133,23 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
-    const buttonY = complete && data.levelId === '2-3' ? 438 : 400;
+    const buttonY = complete && data.levelId === '2-3' ? 426 : 396;
 
     if (complete && next) {
       new Button(this, GAME.WIDTH / 2, buttonY, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, buttonY + 60, 'Retry this level', {
+      new Button(this, GAME.WIDTH / 2, buttonY + 54, 'Retry this level', {
         onClick: () => this.retry(),
       });
     } else {
       new Button(this, GAME.WIDTH / 2, buttonY, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
+        primary: true,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, buttonY + 60, 'Level select', {
-        onClick: () => this.toSelect(),
+      new Button(this, GAME.WIDTH / 2, buttonY + 50, complete ? 'Retry this level' : 'Level select', {
+        onClick: () => (complete ? this.retry() : this.toSelect()),
       });
     }
 
