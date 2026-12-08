@@ -46,6 +46,7 @@ No `.env.local` needed. The full game plays offline.
 - **B5** Down/S drop-through → timed drop + one-way process callback.
 - **C1–C7** Extra confirm keys, toast timers, pause jump leak, `nextLevel` vs runtime levels, per-theme tiles.
 - **Map edges:** the goal could be jumped over and the hero could fall off either end of a level. The goal trigger now reaches the top of the map, and both ends have walls.
+- **Menus:** `Space` now works on Title and Level Select, quick key presses on a slow frame no longer count twice, and the canvas is centred on wide windows.
 - **Wall seams:** solid tiles are merged vertically, so tall walls can be climbed while holding toward them.
 
 ## Controls

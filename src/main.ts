@@ -64,6 +64,21 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+
+// Phaser handles each key event at once but keeps it queued until the frame
+// ends, then replays the queue on the next event. On a slow frame one quick
+// press counted twice, so drop what was already handled before a new one comes.
+for (const type of ['keydown', 'keyup']) {
+  window.addEventListener(
+    type,
+    () => {
+      // `queue` is public at runtime but missing from Phaser's type file.
+      const keyboard = game.input?.keyboard as unknown as { queue: KeyboardEvent[] } | null;
+      if (keyboard) keyboard.queue = [];
+    },
+    { capture: true },
+  );
+}
 new GamepadKeys(game);
 
 synth.mount();

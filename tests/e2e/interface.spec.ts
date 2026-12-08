@@ -234,3 +234,27 @@ for (const size of [
     expect(Math.abs(box.y * 2 + box.height - size.height)).toBeLessThan(3);
   });
 }
+
+test('several key presses in one frame each count once', async ({ page }) => {
+  await boot(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await waitScene(page, 'Settings');
+  const index = await page.evaluate(() => {
+    const send = (type: string): void => {
+      const event = new KeyboardEvent(type, { code: 'ArrowDown', key: 'ArrowDown', bubbles: true });
+      Object.defineProperty(event, 'keyCode', { value: 40 });
+      // Real events never share a timestamp; synthetic ones in a tight loop can.
+      const stamp = (counter += 1);
+      Object.defineProperty(event, 'timeStamp', { value: stamp });
+      window.dispatchEvent(event);
+    };
+    let counter = 0;
+    for (let i = 0; i < 3; i++) {
+      send('keydown');
+      send('keyup');
+    }
+    return (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Settings').menu.index;
+  });
+  expect(index).toBe(3);
+});
